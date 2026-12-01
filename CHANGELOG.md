@@ -2,6 +2,23 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.13.0 — 2026-12-01 (History tabs, reordering, trends)
+**Added**
+- **Tabs in History:** Today (Your day, 5-hour sessions) · This week (Weekly limit, Days) · Trends
+  (This week vs last week, When you work, Models by day) · Chats (Top chats, Chats by session). The
+  summary tiles stay above the tabs. The last tab you used is remembered.
+- **Reorder cards:** drag a card by its title and drop it on another card to go before it, or on the
+  space under the last card to go to the end. Right-click a title for Move up / Move down / Move to tab /
+  Reset order. The order is saved.
+- **Folded cards show a one-line summary** (e.g. "Weekly limit: 17% used · at this pace ~59% at reset ·
+  19% a day to spare"). **Fold all / Unfold all** per tab.
+- **Weekly pace forecast** on the Weekly limit card: when you'd hit 100% at the current pace (or where
+  you'd end up at reset), and the daily budget that lasts until the reset.
+- **This week vs last week:** this week so far against the same point last week, the chats whose share
+  of the weekly limit changed most, and the top chats' share of each saved week side by side.
+- **When you work:** an hour × weekday heatmap of average session % used over the last 30 days, with
+  the busiest hour and quietest day in its summary.
+
 ## 0.12.4 — 2026-12-01 (faster rebuild of past weeks)
 **Changed**
 - **The one-time rebuild of past weeks reads claude.ai chats much faster.** Instead of 20 chats every

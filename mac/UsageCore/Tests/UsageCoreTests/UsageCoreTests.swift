@@ -334,6 +334,40 @@ final class UsageCoreTests: XCTestCase {
         XCTAssertTrue(args.contains("2026-11-01T09:00:00"))
     }
 
+    func testTrendsHeatmapMoversBudget() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "America/Toronto")!
+        let mon = cal.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 10, minute: 5))!   // a Monday
+        let reset = mon.addingTimeInterval(4 * 3600)
+        let r = { (min: Double, p: Double, rs: Date) in Reading(ts: mon.addingTimeInterval(min * 60), key: "session", label: "S", percent: p, resetsAt: rs) }
+        let next = reset.addingTimeInterval(5 * 3600)
+        let hm = Trends.heatmap(readings: [r(0, 10, reset), r(30, 15, reset), r(70, 25, reset), r(300, 4, next)], calendar: cal)
+        XCTAssertEqual(hm.days[0], 1)
+        XCTAssertEqual(hm.cells[0][10], 15, accuracy: 1e-9, "10:05 first reading counts from 0, 10:35 adds 5")
+        XCTAssertEqual(hm.cells[0][11], 10, accuracy: 1e-9)
+        XCTAssertEqual(hm.cells[0][15], 4, accuracy: 1e-9, "a new session starts from 0")
+        XCTAssertEqual(hm.peak?.row, 0); XCTAssertEqual(hm.peak?.hour, 10)
+
+        let wk = History.Week(reset: t0, windows: 3, avgPeak: 20, idleHours: 1, weeklyPeak: 50,
+                              trend: [(t0.addingTimeInterval(-6 * 86400), 10), (t0.addingTimeInterval(-5 * 86400), 30)])
+        XCTAssertEqual(Trends.weekly(at: 1.5 * 86400, in: wk), 10)
+        XCTAssertEqual(Trends.weekly(at: 2.5 * 86400, in: wk), 30)
+        XCTAssertNil(Trends.weekly(at: 0.5 * 86400, in: wk))
+
+        let c = { (id: String, w: Double) in ChatWeeks.Chat(id: id, title: id.uppercased(), source: "chat", tokens: 1, session: 0, weekly: w) }
+        let last = ChatWeeks.Week(reset: t0, used: 50, chats: [c("a", 10), c("b", 4)])
+        let cur = ChatWeeks.Week(reset: t0.addingTimeInterval(7 * 86400), used: 30, chats: [c("a", 2), c("c", 6)])
+        let mv = Trends.movers(current: cur, previous: last)
+        XCTAssertEqual(mv.map(\.id), ["a", "c", "b"])
+        XCTAssertEqual(mv[0].change, -8, accuracy: 1e-9)
+        let tr = Trends.chatTrends([cur, last], limit: 2)
+        XCTAssertEqual(tr.map(\.chat.id), ["a", "c"])
+        XCTAssertEqual(tr[0].perWeek, [10, 2], "oldest week first")
+
+        let b = Trends.dailyBudget(percent: 40, resetsAt: t0.addingTimeInterval(3 * 86400), now: t0)!
+        XCTAssertEqual(b.perDay, 20, accuracy: 1e-9)
+        XCTAssertNil(Trends.dailyBudget(percent: 100, resetsAt: t0.addingTimeInterval(86400), now: t0))
+    }
+
     func testCodeTranscriptsDedupeAndIncremental() throws {
         let proj = tmp.appendingPathComponent("projects/-Users-x-Proj")
         try FileManager.default.createDirectory(at: proj, withIntermediateDirectories: true)

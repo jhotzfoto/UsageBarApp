@@ -11,6 +11,7 @@ struct UsageBarAppMain: App {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--render-history"), i + 1 < args.count {
             RenderHistory.active = true
+            RenderHistory.folded = args.contains("--folded")
             RenderHistory.run(path: args[i + 1], style: args.contains("--bars") ? .bars : (args.contains("--line") ? .line : nil))
             return
         }
