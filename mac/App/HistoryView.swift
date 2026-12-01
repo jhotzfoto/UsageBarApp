@@ -922,6 +922,9 @@ struct ChatHistory: View {
                                 newer: i > 0 ? { weekIndex = i - 1 } : nil)
                  }
              }) {
+            if let b = model.chats?.backfill {
+                Label(b, systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(.secondary)
+            }
             if weeks.isEmpty || weeks[i].chats.isEmpty { Text("No tracked chats yet").foregroundStyle(.secondary) }
             if !weeks.isEmpty { WeekChats(week: weeks[i], current: isCurrent, hasPast: weeks.count > 1) }
         }
@@ -1023,7 +1026,10 @@ struct WeekChats: View {
                         week.unattributedWeekly, week.unattributedSession / 100))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text("The weekly % moves in whole steps, so its column is rougher than the session one. "
-                 + (current ? (hasPast ? "Use ‹ to see past weeks." : "Past weeks appear here after each weekly reset.") : "Saved at that week's reset."))
+                 + (current ? (hasPast ? "Use ‹ to see past weeks." : "Past weeks appear here after each weekly reset.")
+                    : (week.rebuilt == true
+                       ? "Rebuilt afterwards from saved readings, the Claude Code logs still on the Mac, and your claude.ai chats read again."
+                       : "Saved at that week's reset.")))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }

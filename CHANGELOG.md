@@ -2,6 +2,21 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.12.1 — 2026-12-01 (past weeks rebuilt)
+**Added**
+- **One-time rebuild of the past weeks** (Nov 1 to now: 4 finished weeks), so the History card's ‹ goes
+  back to the start of the app's readings. Nothing older exists anywhere on the Mac.
+  - Weekly and session %: a copy of the detailed readings taken today (`backfill/usage_log.csv`), before
+    the 30-day rollup squeezes early November into one line per day.
+  - Claude Code: every transcript still on disk (Claude Code deletes them after about 30 days, so the
+    first days of November are already gone).
+  - claude.ai: every chat updated since Nov 1 is read again from the open claude.ai tab in Chrome
+    (message times and token estimates only, same as normal tracking), up to 20 chats every 5 minutes.
+    A chat that keeps timing out is skipped after 3 tries; archived or deleted chats can't be read.
+  - Progress shows on the History card. When every chat is read (or after 2 days at most), the weeks
+    are rebuilt and saved, marked "Rebuilt afterwards". Weeks saved at their reset are never changed.
+- The claude.ai chat list can now be read past the first 30 chats (only the rebuild uses this).
+
 ## 0.12.0 — 2026-12-01 (top chats per weekly limit)
 **Added**
 - **Top chats against the weekly limit.** Each rise in your weekly % is now split among the chats active
