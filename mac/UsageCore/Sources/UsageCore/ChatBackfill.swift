@@ -3,13 +3,15 @@ import Foundation
 /// One-time rebuild of past weeks (0.12.1). Chat activity is normally kept for 8 days, so weeks that
 /// ended before 0.12.0 had nothing saved. The backfill:
 /// - reads every claude.ai chat updated since `from` again (full message times, a few per pass, from the
-///   open claude.ai tab, like normal tracking), into its own store;
+///   open claude.ai tab, like normal tracking; batch after batch for up to 4 minutes per pass), into its own store;
 /// - reads all Claude Code transcripts still on disk (Claude Code deletes them after ~30 days);
 /// - uses a copy of the detailed readings taken before they were rolled up;
 /// then rebuilds each finished week (`ChatWeeks.rebuild`) and adds it to the saved weeks.
 public enum ChatBackfill {
-    public static let detailsPerJob = 5
-    public static let jobsPerPass = 4
+    public static let detailsPerJob = 8
+    /// Each pass reads batch after batch until done, an error, or this much time (passes come every 5 min).
+    public static let passBudget: TimeInterval = 240
+    public static let pauseBetweenJobs: TimeInterval = 0.5
     public static let listPageSize = 50
     public static let listPages = 12
     public static let maxAttempts = 3

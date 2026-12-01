@@ -60,7 +60,7 @@ final class ChatTracker {
 
     private func backfillText(_ st: ChatTracking.Store, _ state: ChatBackfill.State) -> String {
         state.listed
-            ? "Rebuilding past weeks: \(ChatBackfill.remaining(st, state)) claude.ai chats left to read (a few every 5 minutes, while claude.ai is open in Chrome)."
+            ? "Rebuilding past weeks: \(ChatBackfill.remaining(st, state)) claude.ai chats left to read (needs claude.ai open in Chrome)."
             : "Rebuilding past weeks: waiting to read your claude.ai chat list (needs claude.ai open in Chrome)."
     }
 
@@ -88,7 +88,8 @@ final class ChatTracker {
         var bst = loadJSON(ChatTracking.Store.self, backfillStoreURL) ?? ChatTracking.Store()
         let chromeRunning = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == "com.google.Chrome" }
         if includeChrome && chromeRunning {
-            for _ in 0..<ChatBackfill.jobsPerPass {
+            let began = Date()
+            while Date().timeIntervalSince(began) < ChatBackfill.passBudget {
                 let want = ChatBackfill.want(bst, state)
                 if state.listed && want.isEmpty { break }
                 let sent = Array(want.prefix(ChatBackfill.detailsPerJob))
@@ -101,6 +102,9 @@ final class ChatTracker {
                 }
                 if ChatTracking.apply(pageOutput: out, to: &bst, now: now, since: state.from) != nil { break }
                 state.listed = true
+                saveJSON(bst, backfillStoreURL)      // keep progress if the app quits mid-pass
+                saveJSON(state, backfillStateURL)
+                Thread.sleep(forTimeInterval: ChatBackfill.pauseBetweenJobs)
             }
             saveJSON(bst, backfillStoreURL)
         }
