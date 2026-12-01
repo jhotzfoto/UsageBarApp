@@ -393,6 +393,26 @@ final class UsageCoreTests: XCTestCase {
         XCTAssertEqual(st.chats["p1"]?.project, "Clients")
     }
 
+    func testRemoteMacsLoadAndMerge() throws {
+        let dir = tmp.appendingPathComponent("macs")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // The helper's output format (helper/claude-activity-helper.js).
+        try #"{"device":"MacBook Air","updated":1793570000,"sessions":{"r1":{"project":"/Users/x/Proj","created":1,"events":{"m1":[1793569000,5000]},"models":{"m1":"claude-opus-5-5"}},"dup":{"title":"Same","events":{"m9":[1793569000,1]},"models":{}}}}"#
+            .write(to: dir.appendingPathComponent("MacBook Air.json"), atomically: true, encoding: .utf8)
+        try #"{"device":"This Mac","updated":1,"sessions":{}}"#.write(to: dir.appendingPathComponent("This Mac.json"), atomically: true, encoding: .utf8)
+        try "not json".write(to: dir.appendingPathComponent("broken.json"), atomically: true, encoding: .utf8)
+        let macs = RemoteMacs.load(dir: dir, excluding: "This Mac")
+        XCTAssertEqual(macs.map(\.device), ["MacBook Air"])
+        var st = ChatTracking.Store()
+        st.code["dup"] = ChatTracking.CodeSession(title: "Local", events: ["m8": [1, 1]])
+        let m = RemoteMacs.merged(st, with: macs)
+        XCTAssertEqual(m.code["r1"]?.title, "Proj · MacBook Air")
+        XCTAssertEqual(m.code["dup"]?.title, "Local", "a session this Mac has stays as it is")
+        let ev = ChatTracking.events(m)
+        XCTAssertEqual(ev.first { $0.id == "r1" }?.tokens, 5000)
+        XCTAssertEqual(ev.first { $0.id == "r1" }?.model, "claude-opus-5-5")
+    }
+
     func testCodeTranscriptsDedupeAndIncremental() throws {
         let proj = tmp.appendingPathComponent("projects/-Users-x-Proj")
         try FileManager.default.createDirectory(at: proj, withIntermediateDirectories: true)

@@ -17,6 +17,15 @@ final class ChatTracker {
         var weeks: [ChatWeeks.Week] = []         // saved finished weeks, newest first
         var backfill: String?                    // progress of the one-time rebuild of past weeks
         var chatProjects: [String: String] = [:] // claude.ai chat id -> project name
+        var otherMacs: [RemoteMacs.Mac] = []     // Claude Code activity shared by the helper on other Macs
+    }
+
+    /// Where the helper on the other Macs writes (inside the project folder in iCloud Drive).
+    static let otherMacsDir = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/01_ClaudeCoWork/Workspace/03_Projects/UsageBarApp/sync/macs")
+
+    private func otherMacs() -> [RemoteMacs.Mac] {
+        RemoteMacs.load(dir: Self.otherMacsDir, excluding: Host.current().localizedName)
     }
 
     private let storeURL: URL
@@ -144,14 +153,16 @@ final class ChatTracker {
     /// Recomputes from what's stored, without reading Chrome or transcripts (used at launch).
     func cached(readings: [Reading]) -> Result {
         let st = load()
-        let ev = ChatTracking.events(st)
+        let macs = otherMacs()
+        let merged = RemoteMacs.merged(st, with: macs)
+        let ev = ChatTracking.events(merged)
         let rows = ChatTracking.attribute(readings: readings, events: ev)
         let wRows = ChatWeeks.attribute(readings: readings, events: ev)
         return Result(rows: rows, events: ev, status: st.status,
-                      projects: st.code.compactMapValues(\.project), checkedAt: st.checkedAt ?? .distantPast,
+                      projects: merged.code.compactMapValues(\.project), checkedAt: st.checkedAt ?? .distantPast,
                       modelRows: modelRows(ev, now: Date()), weeklyRows: wRows,
                       weeks: weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: Date()),
-                      backfill: backfillStatus(), chatProjects: st.chats.compactMapValues(\.project))
+                      backfill: backfillStatus(), chatProjects: st.chats.compactMapValues(\.project), otherMacs: macs)
     }
 
     func pass(readings: [Reading], includeChrome: Bool, completion: @escaping (Result) -> Void) {
@@ -172,15 +183,17 @@ final class ChatTracker {
             st.checkedAt = now
             self.save(st)
             let backfill = self.backfillStep(current: st, readings: readings, includeChrome: includeChrome, now: now)
-            let ev = ChatTracking.events(st)
+            let macs = self.otherMacs()
+            let merged = RemoteMacs.merged(st, with: macs)
+            let ev = ChatTracking.events(merged)
             let rows = ChatTracking.attribute(readings: readings, events: ev)
             let models = self.modelRows(ev, now: now)
             try? ModelUsage.save(models, to: self.modelURL)
             let wRows = ChatWeeks.attribute(readings: readings, events: ev)
-            let result = Result(rows: rows, events: ev, status: status, projects: st.code.compactMapValues(\.project),
+            let result = Result(rows: rows, events: ev, status: status, projects: merged.code.compactMapValues(\.project),
                                 checkedAt: now, modelRows: models, weeklyRows: wRows,
                                 weeks: self.weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: now),
-                                backfill: backfill, chatProjects: st.chats.compactMapValues(\.project))
+                                backfill: backfill, chatProjects: st.chats.compactMapValues(\.project), otherMacs: macs)
             DispatchQueue.main.async {
                 self.running = false
                 completion(result)

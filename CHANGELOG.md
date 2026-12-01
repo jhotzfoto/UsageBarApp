@@ -2,6 +2,21 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.14.0 — 2026-12-01 (Claude Code on your other Macs)
+**Added**
+- **Claude Code used on your MacBook Air and iMac now counts in Top chats.** A small helper
+  (`helper/`, see its README) runs every 10 minutes on each of those Macs and writes that Mac's Claude
+  Code activity (titles, project folders, message times, token counts, models; never message text) to
+  `sync/macs/` in this project folder in iCloud Drive. UsageBarApp merges it: those sessions appear as
+  "<title> · <Mac name>", take their share of the session and weekly %, and count in Models by day and
+  project groups. Each message counts once. Settings > General > Other Macs shows when each last reported.
+- The helper uses macOS's own JavaScript (osascript), so nothing needs building on the other Macs.
+  Checked on this Mac: same sessions and messages as UsageBarApp's own reading; and a relabelled copy
+  merged correctly. Not yet run on the MacBook Air or iMac.
+- Claude Code on the web doesn't appear in claude.ai's chat list (only chats and voice do), so it
+  still shows as "no tracked chat".
+- `sync/` is in .gitignore, so shared usage data is never committed.
+
 ## 0.13.1 — 2026-12-01 (chat search, projects, heavy chats)
 **Added**
 - **Search and filter top chats:** search by chat or project name; show All, Chat or Code only. The
