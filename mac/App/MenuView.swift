@@ -9,12 +9,18 @@ struct MenuView: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
     @State private var showHistory = false
+    @State private var sessionChatsOpen = false   // both chat lists start folded, so the menu opens clean
+    @State private var weekChatsOpen = false
 
     var body: some View {
         Group {
             if showHistory { historyPanel } else { summary }
         }
-        .onDisappear { showHistory = false }   // the menu opens on the summary next time
+        .onDisappear {   // the menu opens on the summary, chat lists folded, next time
+            showHistory = false
+            sessionChatsOpen = false
+            weekChatsOpen = false
+        }
     }
 
     private var historyPanel: some View {
@@ -68,7 +74,16 @@ struct MenuView: View {
                     LimitRow(limit: l, now: model.now, dimmed: model.staleReason != nil, pace: model.pace(for: l))
                 }
                 if let ex = snap.extra { ExtraRow(extra: ex, sessionFull: (snap.session?.effectivePercent(at: model.now) ?? 0) >= 100) }
-                if let c = model.chatSummary { TopChats(summary: c) }
+                let week = model.currentWeek(limit: model.topChats)
+                if model.chatSummary != nil || week != nil { Divider() }
+                if let c = model.chatSummary {
+                    Foldable(title: "Top chats this session (est.)", open: $sessionChatsOpen) { TopChats(summary: c) }
+                }
+                if let w = week {
+                    Foldable(title: "Top chats this week (est.)", open: $weekChatsOpen) {
+                        WeekTopChats(week: w, projects: model.chats?.projects ?? [:], topCount: model.topChats)
+                    }
+                }
                 Divider()
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Planning").font(.caption).foregroundStyle(.secondary)
@@ -171,15 +186,38 @@ struct ExtraRow: View {
     }
 }
 
+/// A section header that folds its content away: click the title or the chevron.
+struct Foldable<Content: View>: View {
+    let title: String
+    @Binding var open: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button { open.toggle() } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                    Text(title).font(.caption)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if open { content().padding(.leading, 2) }
+        }
+    }
+}
+
 /// Same layout as UsageBar 1.4.2: tracked vs logged with the token check, top chats, top-N total,
-/// others and unattributed.
+/// others and unattributed. The title lives on the `Foldable` around it.
 struct TopChats: View {
     let summary: UsageModel.ChatSummary
 
     var body: some View {
-        Divider()
         VStack(alignment: .leading, spacing: 3) {
-            Text("Top chats this session (est.)").font(.caption).foregroundStyle(.secondary)
             if let st = summary.status { Text(st).font(.caption).foregroundStyle(UsageStyle.amber) }
             Text(String(format: "Chats: %.2f%% tracked vs %d%% logged · token estimate: ", summary.tracked, Int(summary.logged))
                  + (summary.tokenEstimate.map { "\(Int($0.rounded()))%" } ?? "n/a"))
@@ -187,16 +225,7 @@ struct TopChats: View {
                 .foregroundStyle(summary.drift ? UsageStyle.amber : .secondary)
             if summary.top.isEmpty { Text("No tracked activity yet").font(.caption).foregroundStyle(.secondary) }
             ForEach(summary.top) { t in
-                Button { open(t) } label: {
-                    HStack(spacing: 6) {
-                        Text(String(format: "%5.1f%%", t.percent)).monospacedDigit().frame(width: 52, alignment: .trailing)
-                        Text(t.title + (t.source == "code" ? " (code)" : "")).lineLimit(1).truncationMode(.tail)
-                        Spacer(minLength: 0)
-                    }
-                    .font(.callout)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                ChatLine(percent: t.percent, title: t.title, source: t.source, id: t.id, projects: summary.projects)
             }
             if !summary.top.isEmpty {
                 Text(String(format: "Top %d total: %.1f%%", summary.top.count, summary.top.reduce(0) { $0 + $1.percent }))
@@ -211,12 +240,63 @@ struct TopChats: View {
             }
         }
     }
+}
 
-    private func open(_ t: ChatTracking.Total) {
-        if t.source == "code" {
-            if let p = summary.projects[t.id] { NSWorkspace.shared.open(URL(fileURLWithPath: p)) }
+/// This weekly-limit week: each chat's estimated share of the weekly %, top N, others, unattributed.
+struct WeekTopChats: View {
+    let week: ChatWeeks.Week
+    let projects: [String: String]
+    let topCount: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("\(Int(week.used.rounded()))% of weekly limit used · resets \(week.reset.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            if week.chats.isEmpty { Text("No tracked activity yet").font(.caption).foregroundStyle(.secondary) }
+            ForEach(week.chats) { c in
+                ChatLine(percent: c.weekly, title: c.title, source: c.source, id: c.id, projects: projects)
+            }
+            if !week.chats.isEmpty {
+                Text(String(format: "Top %d total: %.1f%%", week.chats.count, week.chats.reduce(0) { $0 + $1.weekly }))
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            if week.othersCount > 0 {
+                Text(String(format: "%d others: %.1f%%", week.othersCount, week.othersWeekly))
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            if week.unattributedWeekly > 0 {
+                Text(String(format: "Unattributed: %.1f%%", week.unattributedWeekly)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// One clickable chat line: opens the claude.ai chat, or the Claude Code project folder.
+struct ChatLine: View {
+    let percent: Double
+    let title: String
+    let source: String
+    let id: String
+    let projects: [String: String]
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 6) {
+                Text(String(format: "%5.1f%%", percent)).monospacedDigit().frame(width: 52, alignment: .trailing)
+                Text(title + (source == "code" ? " (code)" : "")).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 0)
+            }
+            .font(.callout)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func open() {
+        if source == "code" {
+            if let p = projects[id] { NSWorkspace.shared.open(URL(fileURLWithPath: p)) }
         } else {
-            NSWorkspace.shared.open(URL(string: "https://claude.ai/chat/\(t.id)")!)
+            NSWorkspace.shared.open(URL(string: "https://claude.ai/chat/\(id)")!)
         }
     }
 }

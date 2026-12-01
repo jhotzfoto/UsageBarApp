@@ -2,6 +2,25 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.12.0 — 2026-12-01 (top chats per weekly limit)
+**Added**
+- **Top chats against the weekly limit.** Each rise in your weekly % is now split among the chats active
+  at the time, the same way the session % already was. The History window's top chats card shows both:
+  a Session column and a new **Weekly limit** column (largest weekly share first). The weekly % only
+  moves in whole steps, so that column is rougher than the session one.
+- **Past weeks.** At each weekly reset the week's top 25 chats are saved (titles and numbers only, in
+  `chat_weeks.json`, last 26 weeks). Use ‹ › on the card to step through them. The first saved week
+  will be the current one, after its reset. A week is only saved if the Mac sees its reset within a day
+  (chat activity is kept for 8 days).
+- **Dropdown: "Top chats this week (est.)"** under the session list, with the same top-N setting.
+
+**Changed**
+- Both top chats lists in the dropdown are now folded by default, so the menu opens clean. Click the
+  title to unfold; they fold again the next time the menu opens.
+- History tables now read Chat · Tokens · Session · Weekly limit · Type (Type moved to the end, also in
+  "Chats by session").
+- Mockup used to agree the design: `docs/mockups/weekly-top-chats.html` (sample data).
+
 ## Project housekeeping — 2026-11-26 (git out of iCloud sync)
 **Fixed**
 - **Git no longer shows every file as "deleted" after a commit.** It happened twice (Nov 17 and Nov 26):
