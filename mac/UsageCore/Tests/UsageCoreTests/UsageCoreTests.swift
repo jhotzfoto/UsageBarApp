@@ -227,6 +227,58 @@ final class UsageCoreTests: XCTestCase {
         XCTAssertEqual(lone.first?.id, ChatTracking.unattributed)
     }
 
+    func testWeeklyTopChatsMergeBothLimits() {
+        let reset = t0.addingTimeInterval(2 * 86400)          // weekly reset in 2 days
+        let start = reset.addingTimeInterval(-ChatWeeks.weekLength)
+        let sReset = t0.addingTimeInterval(3600)               // current session
+        let sStart = sReset.addingTimeInterval(-History.sessionLength)
+        let wk = { (ts: Date, p: Double) in Reading(ts: ts, key: "weekly_all", label: "W", percent: p, resetsAt: reset) }
+        let ss = { (ts: Date, p: Double) in Reading(ts: ts, key: "session", label: "S", percent: p, resetsAt: sReset) }
+        let readings = [wk(sStart.addingTimeInterval(600), 40), wk(sStart.addingTimeInterval(1800), 41), wk(sStart.addingTimeInterval(3600), 43),
+                        ss(sStart.addingTimeInterval(600), 2), ss(sStart.addingTimeInterval(1800), 10), ss(sStart.addingTimeInterval(3600), 20)]
+        let ev = [ChatTracking.Event(ts: start.addingTimeInterval(-60), id: "old", title: "Before the week", source: "chat", tokens: 999),
+                  ChatTracking.Event(ts: sStart.addingTimeInterval(1000), id: "a", title: "A", source: "chat", tokens: 300),
+                  ChatTracking.Event(ts: sStart.addingTimeInterval(1000), id: "b", title: "B", source: "code", tokens: 100),
+                  ChatTracking.Event(ts: sStart.addingTimeInterval(2000), id: "a", title: "A2", source: "chat", tokens: 100)]
+        let sRows = ChatTracking.attribute(readings: readings, events: ev)
+        let wRows = ChatWeeks.attribute(readings: readings, events: ev)
+        let w = ChatWeeks.week(reset: reset, readings: readings, sessionRows: sRows, weeklyRows: wRows, events: ev)
+        XCTAssertEqual(w.used, 43)
+        XCTAssertEqual(w.chats.map(\.id), ["a", "b"], "largest weekly share first; the pre-week chat is left out")
+        XCTAssertEqual(w.chats[0].title, "A2")
+        XCTAssertEqual(w.chats[0].tokens, 400)
+        XCTAssertEqual(w.chats[0].weekly + w.chats[1].weekly, 3, accuracy: 1e-9, "the week's rises after the first reading")
+        XCTAssertEqual(w.chats[1].weekly, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(w.unattributedWeekly, 40, accuracy: 1e-9, "the first reading's 40% had no tracked activity")
+        XCTAssertEqual(w.chats.reduce(0) { $0 + $1.session } + w.unattributedSession, 20, accuracy: 1e-9)
+        let top1 = ChatWeeks.week(reset: reset, readings: readings, sessionRows: sRows, weeklyRows: wRows, events: ev, limit: 1)
+        XCTAssertEqual(top1.chats.count, 1)
+        XCTAssertEqual(top1.othersCount, 1)
+        XCTAssertEqual(top1.othersWeekly, 0.25, accuracy: 1e-9)
+    }
+
+    func testWeeklyArchiveSavesFinishedWeeksOnce() throws {
+        let past = t0.addingTimeInterval(-3600)                    // finished an hour ago
+        let current = past.addingTimeInterval(ChatWeeks.weekLength)
+        let old = past.addingTimeInterval(-ChatWeeks.weekLength)   // its activity is no longer fully kept
+        let rd = { (ts: Date, p: Double, r: Date) in Reading(ts: ts, key: "weekly_all", label: "W", percent: p, resetsAt: r) }
+        let readings = [rd(old.addingTimeInterval(-600), 70, old), rd(past.addingTimeInterval(-7200), 50, past),
+                        rd(past.addingTimeInterval(-600), 52, past), rd(t0, 1, current)]
+        let ev = [ChatTracking.Event(ts: past.addingTimeInterval(-3000), id: "a", title: "A", source: "chat", tokens: 10)]
+        let wRows = ChatWeeks.attribute(readings: readings, events: ev)
+        var saved = ChatWeeks.archive(stored: [], readings: readings, sessionRows: [], weeklyRows: wRows, events: ev, now: t0)
+        XCTAssertEqual(saved.map(\.reset), [History.minute(past)], "only the finished, fully kept week")
+        XCTAssertEqual(saved[0].used, 52)
+        XCTAssertEqual(saved[0].chats.first?.weekly ?? 0, 2, accuracy: 1e-9)
+        saved[0].chats[0].title = "Kept"
+        let again = ChatWeeks.archive(stored: saved, readings: readings, sessionRows: [], weeklyRows: wRows, events: ev, now: t0)
+        XCTAssertEqual(again.first?.chats.first?.title, "Kept", "a saved week is never recomputed")
+        let url = tmp.appendingPathComponent("chat_weeks.json")
+        try ChatWeeks.save(again, to: url)
+        XCTAssertEqual(ChatWeeks.load(url), again)
+        XCTAssertEqual(ChatWeeks.load(tmp.appendingPathComponent("missing.json")), [])
+    }
+
     func testCodeTranscriptsDedupeAndIncremental() throws {
         let proj = tmp.appendingPathComponent("projects/-Users-x-Proj")
         try FileManager.default.createDirectory(at: proj, withIntermediateDirectories: true)

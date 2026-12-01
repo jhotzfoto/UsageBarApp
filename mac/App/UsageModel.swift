@@ -330,6 +330,15 @@ final class UsageModel: ObservableObject {
         var drift: Bool { tokenEstimate.map { abs($0 - logged) > 5 } ?? false }
     }
 
+    /// The current weekly-limit week's per-chat totals (both limits). `limit` folds the rest into "others".
+    func currentWeek(limit: Int? = nil) -> ChatWeeks.Week? {
+        guard let w = snapshot?.weekly, let reset = w.resetsAt, reset > now, let c = chats else { return nil }
+        var wk = ChatWeeks.week(reset: reset, readings: readings, sessionRows: c.rows, weeklyRows: c.weeklyRows,
+                                events: c.events, limit: limit)
+        wk.used = max(wk.used, w.percent)
+        return wk
+    }
+
     /// The current session's per-chat totals vs the logged %, with the independent token check.
     var chatSummary: ChatSummary? {
         guard let s = snapshot?.session, let reset = s.resetsAt, reset > now, let c = chats else { return nil }

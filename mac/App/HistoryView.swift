@@ -903,24 +903,27 @@ struct ChatHistory: View {
     @EnvironmentObject var model: UsageModel
     let range: Int
     @State private var showAll = false
+    @State private var weekIndex = 0   // 0 = newest (the current week when there is one)
 
     var body: some View {
         let rows = model.chats?.rows ?? []
-        let weekStart = model.snapshot?.weekly?.resetsAt.map { $0.addingTimeInterval(-7 * 86400) }
-            ?? model.now.addingTimeInterval(-7 * 86400)
-        let all = ChatTracking.totals(rows, since: weekStart)
-        let week = all.filter { $0.id != ChatTracking.unattributed }
-        let unattributed = all.filter { $0.id == ChatTracking.unattributed }.reduce(0) { $0 + $1.percent }
+        let current = model.currentWeek()
+        let weeks = [current].compactMap { $0 } + (model.chats?.weeks ?? [])
+        let i = min(weekIndex, max(0, weeks.count - 1))
         let windows = Set(rows.map(\.window)).sorted(by: >)
         let shown = showAll ? Array(windows.prefix(range * 3)) : Array(windows.prefix(8))
-        Card("Top chats this week",
-             subtitle: "Estimated share of your session use per chat. Each rise in session % is split among the chats active at the time, by estimated tokens.") {
-            if week.isEmpty { Text("No tracked chats yet").foregroundStyle(.secondary) }
-            ChatTable(totals: Array(week.prefix(15)))
-            if unattributed > 0 {
-                Text(String(format: "Plus about %.1f sessions' worth of use with no tracked chat activity (other devices, or while the Mac was asleep).", unattributed / 100))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+        let isCurrent = current != nil && i == 0
+        Card(isCurrent ? "Top chats this week" : "Top chats by week",
+             subtitle: "Estimated use per chat, against both limits. Each rise in session % and in weekly % is split among the chats active at the time, by estimated tokens.",
+             accessory: {
+                 if !weeks.isEmpty {
+                     WeekPicker(label: weekLabel(weeks[i], current: isCurrent),
+                                older: i < weeks.count - 1 ? { weekIndex = i + 1 } : nil,
+                                newer: i > 0 ? { weekIndex = i - 1 } : nil)
+                 }
+             }) {
+            if weeks.isEmpty || weeks[i].chats.isEmpty { Text("No tracked chats yet").foregroundStyle(.secondary) }
+            if !weeks.isEmpty { WeekChats(week: weeks[i], current: isCurrent, hasPast: weeks.count > 1) }
         }
         Card("Chats by session", subtitle: "Open a session to see which chats used it.") {
             VStack(alignment: .leading, spacing: 6) {
@@ -946,6 +949,115 @@ struct ChatHistory: View {
     }
 }
 
+private func weekLabel(_ w: ChatWeeks.Week, current: Bool) -> String {
+    let f = Date.FormatStyle.dateTime.month(.abbreviated).day()
+    let range = "\(w.start.formatted(f)) – \(w.reset.formatted(f))"
+    return current ? "This week · " + range : range
+}
+
+/// ‹ week › stepper; a nil action disables that side.
+struct WeekPicker: View {
+    let label: String
+    let older: (() -> Void)?
+    let newer: (() -> Void)?
+    var body: some View {
+        HStack(spacing: 4) {
+            Button { older?() } label: { Image(systemName: "chevron.left").frame(width: 22, height: 22) }
+                .disabled(older == nil).help("Earlier week")
+            Text(label).font(.callout.weight(.semibold)).monospacedDigit().frame(minWidth: 170)
+            Button { newer?() } label: { Image(systemName: "chevron.right").frame(width: 22, height: 22) }
+                .disabled(newer == nil).help("Later week")
+        }
+        .buttonStyle(.borderless)
+        .padding(3)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
+    }
+}
+
+/// One week's table (Chat · Tokens · Session · Weekly limit · Type) and its totals line.
+struct WeekChats: View {
+    let week: ChatWeeks.Week
+    let current: Bool
+    let hasPast: Bool
+
+    var body: some View {
+        let shown = Array(week.chats.prefix(15))
+        let rest = week.chats.dropFirst(15)
+        let top = max(0.1, shown.map(\.weekly).max() ?? 0.1)
+        VStack(alignment: .leading, spacing: 12) {
+            if !shown.isEmpty {
+                VStack(spacing: 0) {
+                    HStack(spacing: 12) {
+                        Text("Chat").frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Tokens").frame(width: 96, alignment: .trailing)
+                        Text("Session").frame(width: 64, alignment: .trailing)
+                        Text("Weekly limit").frame(width: 144, alignment: .trailing)
+                        Text("Type").frame(width: 56)
+                    }
+                    .font(.caption2.weight(.semibold)).textCase(.uppercase).tracking(0.5).foregroundStyle(.secondary)
+                    .padding(.horizontal, 6).padding(.bottom, 6)
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { n, c in
+                        HStack(spacing: 12) {
+                            ChatTitle(id: c.id, title: c.title, source: c.source)
+                            Text(Int(c.tokens).formatted() + " tok").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                .frame(width: 96, alignment: .trailing)
+                            Text(String(format: "%.1f%%", c.session)).monospacedDigit().foregroundStyle(.secondary)
+                                .frame(width: 64, alignment: .trailing)
+                            HStack(spacing: 10) {
+                                MiniBar(percent: c.weekly / top * 100)
+                                Text(String(format: "%.1f%%", c.weekly)).monospacedDigit().fontWeight(.semibold).frame(width: 46, alignment: .trailing)
+                            }
+                            .frame(width: 144)
+                            SourcePill(source: c.source)
+                        }
+                        .font(.callout)
+                        .padding(.vertical, 5).padding(.horizontal, 6)
+                        .background(n % 2 == 1 ? Color.primary.opacity(0.03) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+            }
+            let shownSum = shown.reduce(0) { $0 + $1.weekly }
+            let others = rest.reduce(0) { $0 + $1.weekly } + week.othersWeekly
+            Text(String(format: "%@: %d%% of the weekly limit · these %d chats %.1f%% · other chats %.1f%% · no tracked chat %.1f%% (about %.1f sessions' worth: other devices, or while the Mac was asleep).",
+                        current ? "This week so far" : "That week", Int(week.used.rounded()), shown.count, shownSum, others,
+                        week.unattributedWeekly, week.unattributedSession / 100))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("The weekly % moves in whole steps, so its column is rougher than the session one. "
+                 + (current ? (hasPast ? "Use ‹ to see past weeks." : "Past weeks appear here after each weekly reset.") : "Saved at that week's reset."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Chat title: a link to the claude.ai chat, plain text for Claude Code.
+struct ChatTitle: View {
+    let id: String
+    let title: String
+    let source: String
+    var body: some View {
+        Group {
+            if source == "chat", let u = URL(string: "https://claude.ai/chat/\(id)") {
+                Link(title, destination: u)
+            } else {
+                Text(title)
+            }
+        }
+        .lineLimit(1).truncationMode(.tail)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct SourcePill: View {
+    let source: String
+    var body: some View {
+        Text(source == "chat" ? "Chat" : (source == "code" ? "Code" : "–"))
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(Capsule().fill(Color.secondary.opacity(0.14)))
+            .frame(width: 56)
+    }
+}
+
 struct ChatTable: View {
     let totals: [ChatTracking.Total]
     var body: some View {
@@ -953,24 +1065,12 @@ struct ChatTable: View {
         VStack(spacing: 0) {
             ForEach(Array(totals.enumerated()), id: \.element.id) { i, t in
                 HStack(spacing: 12) {
-                    Group {
-                        if t.source == "chat", let u = URL(string: "https://claude.ai/chat/\(t.id)") {
-                            Link(t.title, destination: u)
-                        } else {
-                            Text(t.title)
-                        }
-                    }
-                    .lineLimit(1).truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(t.source == "chat" ? "Chat" : (t.source == "code" ? "Code" : "–"))
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(Color.secondary.opacity(0.14)))
-                        .frame(width: 56)
+                    ChatTitle(id: t.id, title: t.title, source: t.source)
                     Text(Int(t.tokens).formatted() + " tok").font(.caption).monospacedDigit().foregroundStyle(.secondary)
                         .frame(width: 96, alignment: .trailing)
                     MiniBar(percent: t.percent / top * 100).frame(width: 80)
                     Text(String(format: "%.1f%%", t.percent)).monospacedDigit().frame(width: 52, alignment: .trailing)
+                    SourcePill(source: t.source)
                 }
                 .font(.callout)
                 .padding(.vertical, 5).padding(.horizontal, 6)

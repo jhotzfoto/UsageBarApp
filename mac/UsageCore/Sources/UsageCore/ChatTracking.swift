@@ -340,15 +340,17 @@ public enum ChatTracking {
 
     /// Session readings -> attribution rows. A rise is split among the activity since the previous rise
     /// (integer % often hides small activity until the next tick); a rise with no activity is unattributed.
-    public static func attribute(readings: [Reading], events: [Event]) -> [Row] {
+    /// `key` and `length` pick another limit (the weekly one, see `ChatWeeks`).
+    public static func attribute(readings: [Reading], events: [Event], key: String = "session",
+                                 length: TimeInterval = History.sessionLength) -> [Row] {
         var byWindow: [Date: [(Date, Double)]] = [:]
-        for r in readings where r.key == "session" {
+        for r in readings where r.key == key {
             guard let reset = r.resetsAt else { continue }
             byWindow[History.minute(reset), default: []].append((r.ts, r.percent))
         }
         var rows: [Row] = []
         for (reset, rs) in byWindow.sorted(by: { $0.key < $1.key }) {
-            var prev = 0.0, since = reset.addingTimeInterval(-History.sessionLength)
+            var prev = 0.0, since = reset.addingTimeInterval(-length)
             for (ts, pct) in rs.sorted(by: { $0.0 < $1.0 }) {
                 if pct > prev {
                     var pend: [String: (String, String, Double)] = [:]

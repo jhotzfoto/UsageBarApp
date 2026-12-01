@@ -1,0 +1,287 @@
+<title>Weekly Top Chats</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one flip switch on top, then the two real surfaces side by side (dropdown | History card), stacked on phones. */
+:root {
+  --desk: #e6e8ec;
+  --menu: #f6f6f8;
+  --win: #ececee;
+  --card: #ffffff;
+  --fg: #1d1d1f;
+  --muted: #6e6e73;
+  --line: rgba(0,0,0,.09);
+  --track: rgba(120,120,128,.2);
+  --usage: #3478f6;
+  --green: #28a745;
+  --amber: #e08600;
+  --new: #9b4dde;
+  --new-soft: rgba(155,77,222,.08);
+  --pill: rgba(120,120,128,.14);
+  --seg: rgba(120,120,128,.16);
+  --seg-on: #ffffff;
+  --shadow: 0 10px 30px rgba(0,0,0,.14), 0 0 0 .5px rgba(0,0,0,.12);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Inter, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --desk: #17181b; --menu: #2a2a2e; --win: #1f1f21; --card: #2b2b2e; --fg: #f2f2f5; --muted: #9a9aa0;
+  --line: rgba(255,255,255,.09); --track: rgba(160,160,170,.22); --usage: #4c8dff; --green: #34c759; --amber: #ff9f0a;
+  --new: #c58af7; --new-soft: rgba(197,138,247,.1); --pill: rgba(160,160,170,.18); --seg: rgba(160,160,170,.18); --seg-on: #5a5a60;
+  --shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.12); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --desk: #17181b; --menu: #2a2a2e; --win: #1f1f21; --card: #2b2b2e; --fg: #f2f2f5; --muted: #9a9aa0;
+  --line: rgba(255,255,255,.09); --track: rgba(160,160,170,.22); --usage: #4c8dff; --green: #34c759; --amber: #ff9f0a;
+  --new: #c58af7; --new-soft: rgba(197,138,247,.1); --pill: rgba(160,160,170,.18); --seg: rgba(160,160,170,.18); --seg-on: #5a5a60;
+  --shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.12); color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--desk); color: var(--fg); font-family: var(--font); font-size: 14px; }
+.page { max-width: 1240px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 22px; }
+
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
+.top h1 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -.01em; text-wrap: balance; }
+.top p { margin: 4px 0 0; color: var(--muted); max-width: 60ch; line-height: 1.45; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.seg { display: inline-flex; background: var(--seg); border-radius: 9px; padding: 3px; gap: 2px; }
+.seg button { font: inherit; font-weight: 600; border: 0; background: transparent; color: var(--fg); padding: 7px 16px;
+  border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--seg-on); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.seg button:focus-visible, .mark input:focus-visible, .wk button:focus-visible { outline: 2px solid var(--usage); outline-offset: 2px; }
+.mark { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; cursor: pointer; }
+.mark[hidden] { display: none !important; }
+.hint { color: var(--muted); font-size: 12px; }
+
+.stage { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.eyebrow { margin: 0; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+
+/* menu bar + dropdown */
+.menubar { align-self: flex-end; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 3px 8px; border-radius: 5px; background: var(--seg); }
+.menubar .s { color: var(--green); }
+.menu { background: var(--menu); border-radius: 11px; box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.hr { height: 1px; background: var(--line); margin: 0 -2px; }
+.lim { display: flex; flex-direction: column; gap: 4px; opacity: .55; }
+.lim .row1 { display: flex; justify-content: space-between; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lim .cap { font-size: 11.5px; color: var(--muted); }
+.bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 3px; background: var(--usage); }
+.blk { display: flex; flex-direction: column; gap: 3px; }
+.cap1 { font-size: 11.5px; color: var(--muted); }
+.cap2 { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mrow { display: flex; gap: 6px; align-items: baseline; font-size: 13.5px; }
+.mrow .p { width: 50px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+.mrow .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mfoot { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--usage); }
+.dim { opacity: .55; }
+
+/* History window */
+.window { background: var(--win); border-radius: 11px; box-shadow: var(--shadow); overflow: hidden; }
+.titlebar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.dots { display: flex; gap: 7px; margin-right: 6px; }
+.dots i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.dots i:nth-child(2) { background: #febc2e; } .dots i:nth-child(3) { background: #28c840; }
+.winbody { padding: 18px; }
+.card { background: var(--card); border-radius: 14px; border: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.chead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.chead h3 { margin: 0; font-size: 18px; font-weight: 650; }
+.chead p { margin: 3px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; max-width: 62ch; }
+.wk { display: inline-flex; align-items: center; gap: 4px; background: var(--seg); border-radius: 8px; padding: 3px; flex: none; }
+.wk button { font: inherit; border: 0; background: transparent; color: var(--fg); width: 26px; height: 26px; border-radius: 6px; cursor: pointer; font-size: 15px; }
+.wk button:disabled { opacity: .3; cursor: default; }
+.wk span { font-size: 12.5px; font-weight: 600; padding: 0 6px; min-width: 150px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.tbl { display: flex; flex-direction: column; }
+.tr { display: grid; align-items: center; gap: 12px; padding: 5px 6px; border-radius: 6px; font-size: 13.5px; }
+.tbl.now .tr { grid-template-columns: minmax(0,1fr) 56px 104px 80px 52px; }
+.tbl.upd .tr { grid-template-columns: minmax(0,1fr) 56px 104px 74px 150px; }
+.tr:nth-child(even):not(.th) { background: color-mix(in srgb, var(--fg) 3%, transparent); }
+.th { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-bottom: 6px; }
+.tt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--usage); }
+.pill { justify-self: center; font-size: 10.5px; font-weight: 650; padding: 2px 7px; border-radius: 99px; background: var(--pill); }
+.tok { text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.wcell { display: grid; grid-template-columns: minmax(0,1fr) 46px; gap: 10px; align-items: center; }
+.r { text-align: right; }
+.foot { font-size: 12.5px; color: var(--muted); line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
+.foot b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* change marks */
+.marks .nw { position: relative; outline: 1.5px dashed var(--new); outline-offset: 4px; border-radius: 6px; background: var(--new-soft); }
+.marks .nw::after { content: "NEW"; position: absolute; top: -12px; right: 6px; font-size: 9.5px; font-weight: 750; letter-spacing: .08em;
+  color: var(--card); background: var(--new); padding: 1px 5px; border-radius: 4px; }
+.marks .th .nwc { color: var(--new); }
+
+.changes { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+.changes h2 { margin: 0 0 8px; font-size: 15px; }
+.changes ul { margin: 0; padding-left: 18px; line-height: 1.55; color: var(--fg); }
+.changes li + li { margin-top: 3px; }
+.changes .muted { color: var(--muted); }
+
+@media (max-width: 900px) { .stage { grid-template-columns: minmax(0,1fr); } .col-menu .menu { max-width: 360px; } .menubar { align-self: flex-start; } }
+@media (max-width: 600px) {
+  .tbl.now .tr { grid-template-columns: minmax(0,1fr) 0 0 60px 50px; }
+  .tbl.upd .tr { grid-template-columns: minmax(0,1fr) 0 0 56px 104px; }
+  .pill, .tok, .th .hide-sm { visibility: hidden; overflow: hidden; }
+  .tr { gap: 8px; }
+  .winbody { padding: 10px; } .card { padding: 14px; }
+  .wk span { min-width: 0; }
+}
+@media (prefers-reduced-motion: no-preference) { .menu, .card { transition: box-shadow .2s; } }
+</style>
+
+<div class="page">
+  <header class="top">
+    <div>
+      <h1>Weekly top chats</h1>
+      <p>UsageBarApp as it is now, and with the proposed 0.12.0 change. Flip between the two to compare. All chat names and numbers are made-up samples.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Version">
+        <button id="v-now" type="button" aria-pressed="true">Now · 0.11.1</button>
+        <button id="v-new" type="button" aria-pressed="false">Update · 0.12.0</button>
+      </div>
+      <label class="mark" id="markWrap" hidden><input type="checkbox" id="mark" checked> Mark what's new</label>
+      <span class="hint">← → keys flip too</span>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <section class="col col-menu">
+      <h2 class="eyebrow">Menu bar dropdown</h2>
+      <div class="menubar"><span class="s">S 34% 2h10m</span> · W 62%</div>
+      <div class="menu" id="menu"></div>
+    </section>
+    <section class="col col-hist">
+      <h2 class="eyebrow">History window · top chats card</h2>
+      <div class="window">
+        <div class="titlebar"><span class="dots"><i></i><i></i><i></i></span>History</div>
+        <div class="winbody"><div class="card" id="card"></div></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="changes">
+    <h2>What changes in 0.12.0</h2>
+    <ul>
+      <li>History card gets a <b>Weekly limit</b> column: how much of your weekly % each chat used. The session column stays.</li>
+      <li>A <b>week picker</b> on the card. Each week's top chats are saved at the weekly reset, so you can look back.</li>
+      <li>The dropdown gets a short <b>Top chats this week</b> list under the session one.</li>
+      <li class="muted">The weekly % only moves in whole steps, so the weekly numbers are rougher than the session ones. Past weeks start filling in from the first reset after the update.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const S = { view: "now", week: 0, mark: true };
+
+const session = {
+  tracked: 32.7, logged: 34, est: 36,
+  rows: [["UsageBarApp: weekly top chats", "code", 12.4], ["Capture One session presets", "chat", 8.1],
+         ["Client invoice follow-ups", "chat", 5.6], ["NVDA swing setup review", "chat", 3.2], ["Stream Deck OBS profile", "code", 2.0]],
+  others: [2, 1.4], unatt: 0.9
+};
+
+// [title, source, tokens, session %, weekly %]
+const weeks = [
+  { label: "This week · Nov 26 – Dec 3", used: 62, resets: "resets Thu 9 PM", others: [8.3, 64], unatt: [13.1, 108], rows: [
+    ["UsageBarApp: iPhone History widget", "code", 4812300, 88.4, 10.6], ["Limits report: 5-hour vs weekly", "chat", 2104900, 61.2, 7.0],
+    ["UsageBarApp: weekly top chats", "code", 1630200, 44.7, 5.5], ["Capture One session presets", "chat", 1122000, 38.9, 4.8],
+    ["Pine: RSI divergence strategy", "chat", 980400, 31.5, 3.6], ["Holiday mini-session marketing plan", "chat", 702300, 24.0, 3.0],
+    ["Client invoice follow-ups", "chat", 455800, 17.3, 2.0], ["Stream Deck OBS profile", "code", 390100, 14.6, 1.9],
+    ["NVDA swing setup review", "chat", 301700, 11.2, 1.2], ["Home Assistant porch lights", "chat", 188000, 7.9, 1.0]] },
+  { label: "Nov 19 – Nov 26", used: 81, resets: "", others: [12.5, 101], unatt: [19.1, 155], rows: [
+    ["UsageBarApp: login renewal fix", "code", 3920000, 92.1, 11.4], ["Limits report research", "chat", 2450000, 70.3, 8.6],
+    ["Wedding gallery cull notes", "chat", 1810000, 55.0, 6.9], ["Pine: breakout scanner", "chat", 1402000, 47.8, 5.8],
+    ["Q4 HST filing checklist", "chat", 1210000, 40.2, 4.9], ["UsageBarApp: test crash and git index", "code", 990000, 36.5, 4.4],
+    ["Shortcuts: import receipts", "chat", 640000, 22.1, 2.7], ["Stream Deck lighting scenes", "code", 410000, 15.9, 2.0],
+    ["Client proposal: Ridgeway Studios", "chat", 380000, 13.4, 1.6], ["Mac cleanup audit", "chat", 220000, 8.8, 1.1]] },
+  { label: "Nov 12 – Nov 19", used: 74, resets: "", others: [14.2, 115], unatt: [24.4, 200], rows: [
+    ["UsageBarApp: History window", "code", 3300000, 80.6, 10.2], ["Capture One styles cleanup", "chat", 1900000, 52.4, 6.5],
+    ["Pine: RSI divergence strategy", "chat", 1500000, 46.0, 5.6], ["Event quote: corporate headshots", "chat", 1100000, 33.1, 4.0],
+    ["UsageBarApp: alerts", "code", 950000, 29.8, 3.7], ["Home Assistant porch lights", "chat", 610000, 19.5, 2.4],
+    ["Client invoice follow-ups", "chat", 420000, 14.2, 1.7], ["Gear list: travel kit", "chat", 300000, 10.6, 1.3]] }
+];
+
+const f1 = v => v.toFixed(1) + "%";
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const tok = n => n.toLocaleString("en-CA") + " tok";
+const bar = (p, w) => `<div class="bar" style="${w ? "width:" + w : ""}"><i style="width:${Math.min(100, p)}%"></i></div>`;
+const sum = (a, i) => a.reduce((t, r) => t + r[i], 0);
+
+function menu() {
+  const isNew = S.view === "new", w = weeks[0];
+  let h = `
+    <div class="lim"><div class="row1"><span>Session</span><span>34%</span></div>${bar(34)}<div class="cap">resets 3:40 PM · in 2h 10m</div></div>
+    <div class="lim"><div class="row1"><span>Weekly</span><span>62%</span></div>${bar(62)}<div class="cap">resets Thu 9 PM · in 2d 6h</div></div>
+    <div class="hr"></div>
+    <div class="blk">
+      <div class="cap1">Top chats this session (est.)</div>
+      <div class="cap2">Chats: ${session.tracked.toFixed(2)}% tracked vs ${session.logged}% logged · token estimate: ${session.est}%</div>
+      ${session.rows.map(r => `<div class="mrow"><span class="p">${f1(r[2])}</span><span class="t">${esc(r[0])}${r[1] === "code" ? " (code)" : ""}</span></div>`).join("")}
+      <div class="cap2">Top 5 total: ${f1(sum(session.rows, 2))}</div>
+      <div class="cap2">${session.others[0]} others: ${f1(session.others[1])}</div>
+      <div class="cap2">Unattributed: ${f1(session.unatt)}</div>
+    </div>`;
+  if (isNew) {
+    const top = w.rows.slice(0, 5), rest = w.rows.slice(5);
+    h += `<div class="hr"></div>
+    <div class="blk nw">
+      <div class="cap1">Top chats this week (est.)</div>
+      <div class="cap2">${w.used}% of weekly limit used · ${w.resets}</div>
+      ${top.map(r => `<div class="mrow"><span class="p">${f1(r[4])}</span><span class="t">${esc(r[0])}${r[1] === "code" ? " (code)" : ""}</span></div>`).join("")}
+      <div class="cap2">Top 5 total: ${f1(sum(top, 4))}</div>
+      <div class="cap2">${rest.length + 3} others: ${f1(sum(rest, 4) + w.others[0])}</div>
+      <div class="cap2">Unattributed: ${f1(w.unatt[0])}</div>
+    </div>`;
+  }
+  h += `<div class="hr"></div><div class="mfoot dim"><span>Refresh</span><span>History</span><span>About</span><span>Settings…</span><span>Quit</span></div>`;
+  return h;
+}
+
+function card() {
+  const isNew = S.view === "new";
+  const w = isNew ? weeks[S.week] : weeks[0];
+  const top = Math.max(...w.rows.map(r => isNew ? r[4] : r[3]));
+  const head = isNew
+    ? `<div><h3>Top chats ${S.week === 0 ? "this week" : "by week"}</h3><p>Estimated use per chat, against both limits. Each rise in session % and in weekly % is split among the chats active at the time, by estimated tokens.</p></div>
+       <div class="wk nw" role="group" aria-label="Week"><button id="wkPrev" type="button" aria-label="Earlier week" ${S.week >= weeks.length - 1 ? "disabled" : ""}>‹</button><span>${w.label}</span><button id="wkNext" type="button" aria-label="Later week" ${S.week === 0 ? "disabled" : ""}>›</button></div>`
+    : `<div><h3>Top chats this week</h3><p>Estimated share of your session use per chat. Each rise in session % is split among the chats active at the time, by estimated tokens.</p></div>`;
+  let rows;
+  if (isNew) {
+    rows = `<div class="tbl upd"><div class="tr th"><span>Chat</span><span class="hide-sm r">Type</span><span class="hide-sm r">Tokens</span><span class="r">Session</span><span class="r nwc">Weekly limit</span></div>` +
+      w.rows.map(r => `<div class="tr"><span class="tt">${esc(r[0])}</span><span class="pill">${r[1] === "code" ? "Code" : "Chat"}</span><span class="tok">${tok(r[2])}</span>
+        <span class="num">${f1(r[3])}</span><span class="wcell">${bar(r[4] / top * 100)}<span class="num"><b>${f1(r[4])}</b></span></span></div>`).join("") + `</div>`;
+  } else {
+    rows = `<div class="tbl now">` + w.rows.map(r => `<div class="tr"><span class="tt">${esc(r[0])}</span><span class="pill">${r[1] === "code" ? "Code" : "Chat"}</span><span class="tok">${tok(r[2])}</span>
+        ${bar(r[3] / top * 100)}<span class="num">${f1(r[3])}</span></div>`).join("") + `</div>`;
+  }
+  const foot = isNew
+    ? `<div class="foot nw"><span>${S.week === 0 ? "This week so far" : "That week"}: <b>${w.used}%</b> of the weekly limit · these ${w.rows.length} chats <b>${f1(sum(w.rows, 4))}</b> · other chats <b>${f1(w.others[0])}</b> · no tracked chat <b>${f1(w.unatt[0])}</b> (other devices, or while the Mac was asleep).</span>
+       <span>The weekly % moves in whole steps, so its column is rougher than the session one.${S.week > 0 ? " Saved at that week's reset." : ""}</span></div>`
+    : `<div class="foot"><span>Plus about ${(w.unatt[1] / 100).toFixed(1)} sessions' worth of use with no tracked chat activity (other devices, or while the Mac was asleep).</span></div>`;
+  return `<div class="chead">${head}</div>${rows}${foot}`;
+}
+
+function render() {
+  document.getElementById("menu").innerHTML = menu();
+  document.getElementById("card").innerHTML = card();
+  document.getElementById("v-now").setAttribute("aria-pressed", S.view === "now");
+  document.getElementById("v-new").setAttribute("aria-pressed", S.view === "new");
+  document.getElementById("markWrap").hidden = S.view !== "new";
+  document.getElementById("stage").classList.toggle("marks", S.view === "new" && S.mark);
+  const p = document.getElementById("wkPrev"), n = document.getElementById("wkNext");
+  if (p) p.onclick = () => { S.week = Math.min(weeks.length - 1, S.week + 1); render(); };
+  if (n) n.onclick = () => { S.week = Math.max(0, S.week - 1); render(); };
+}
+document.getElementById("v-now").onclick = () => { S.view = "now"; render(); };
+document.getElementById("v-new").onclick = () => { S.view = "new"; render(); };
+document.getElementById("mark").onchange = e => { S.mark = e.target.checked; render(); };
+document.addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest("input")) return;
+  if (e.key === "ArrowLeft") { S.view = "now"; render(); }
+  if (e.key === "ArrowRight") { S.view = "new"; render(); }
+});
+render();
+</script>

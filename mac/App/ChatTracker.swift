@@ -13,10 +13,23 @@ final class ChatTracker {
         let projects: [String: String]
         let checkedAt: Date
         var modelRows: [ModelUsage.Row] = []   // tokens per day and model, long-term
+        var weeklyRows: [ChatTracking.Row] = []  // weekly % split by chat
+        var weeks: [ChatWeeks.Week] = []         // saved finished weeks, newest first
     }
 
     private let storeURL: URL
     private var modelURL: URL { storeURL.deletingLastPathComponent().appendingPathComponent("model_daily.csv") }
+    private var weeksURL: URL { storeURL.deletingLastPathComponent().appendingPathComponent("chat_weeks.json") }
+
+    /// Saved past weeks, with any newly finished week added (and written) while its activity is still kept.
+    private func weeks(readings: [Reading], rows: [ChatTracking.Row], weeklyRows: [ChatTracking.Row],
+                       events: [ChatTracking.Event], now: Date) -> [ChatWeeks.Week] {
+        let stored = ChatWeeks.load(weeksURL)
+        let out = ChatWeeks.archive(stored: stored, readings: readings, sessionRows: rows, weeklyRows: weeklyRows,
+                                    events: events, now: now)
+        if out != stored { try? ChatWeeks.save(out, to: weeksURL) }
+        return out
+    }
 
     /// The long-term per-model summary with the days the tracker still holds recomputed.
     private func modelRows(_ ev: [ChatTracking.Event], now: Date) -> [ModelUsage.Row] {
@@ -43,9 +56,12 @@ final class ChatTracker {
     func cached(readings: [Reading]) -> Result {
         let st = load()
         let ev = ChatTracking.events(st)
-        return Result(rows: ChatTracking.attribute(readings: readings, events: ev), events: ev, status: st.status,
+        let rows = ChatTracking.attribute(readings: readings, events: ev)
+        let wRows = ChatWeeks.attribute(readings: readings, events: ev)
+        return Result(rows: rows, events: ev, status: st.status,
                       projects: st.code.compactMapValues(\.project), checkedAt: st.checkedAt ?? .distantPast,
-                      modelRows: modelRows(ev, now: Date()))
+                      modelRows: modelRows(ev, now: Date()), weeklyRows: wRows,
+                      weeks: weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: Date()))
     }
 
     func pass(readings: [Reading], includeChrome: Bool, completion: @escaping (Result) -> Void) {
@@ -69,8 +85,10 @@ final class ChatTracker {
             let rows = ChatTracking.attribute(readings: readings, events: ev)
             let models = self.modelRows(ev, now: now)
             try? ModelUsage.save(models, to: self.modelURL)
+            let wRows = ChatWeeks.attribute(readings: readings, events: ev)
             let result = Result(rows: rows, events: ev, status: status, projects: st.code.compactMapValues(\.project),
-                                checkedAt: now, modelRows: models)
+                                checkedAt: now, modelRows: models, weeklyRows: wRows,
+                                weeks: self.weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: now))
             DispatchQueue.main.async {
                 self.running = false
                 completion(result)
