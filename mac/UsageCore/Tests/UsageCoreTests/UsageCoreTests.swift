@@ -279,6 +279,61 @@ final class UsageCoreTests: XCTestCase {
         XCTAssertEqual(ChatWeeks.load(tmp.appendingPathComponent("missing.json")), [])
     }
 
+    func testRebuildPastWeeksAndMergeKeepsSaved() {
+        let r1 = t0.addingTimeInterval(-8 * 86400), r2 = t0.addingTimeInterval(-86400), r3 = t0.addingTimeInterval(6 * 86400)
+        let rd = { (ts: Date, p: Double, r: Date) in Reading(ts: ts, key: "weekly_all", label: "W", percent: p, resetsAt: r) }
+        let readings = [rd(r1.addingTimeInterval(-7200), 10, r1), rd(r1.addingTimeInterval(-600), 14, r1),
+                        rd(r2.addingTimeInterval(-7200), 30, r2), rd(r2.addingTimeInterval(-600), 33, r2), rd(t0, 2, r3)]
+        let ev = [ChatTracking.Event(ts: r1.addingTimeInterval(-3000), id: "a", title: "A", source: "chat", tokens: 10),
+                  ChatTracking.Event(ts: r2.addingTimeInterval(-3000), id: "b", title: "B", source: "code", tokens: 10)]
+        let rebuilt = ChatWeeks.rebuild(readings: readings, events: ev, now: t0)
+        XCTAssertEqual(rebuilt.map(\.reset), [History.minute(r2), History.minute(r1)], "finished weeks only, newest first")
+        XCTAssertEqual(rebuilt[1].chats.first?.id, "a")
+        XCTAssertEqual(rebuilt[1].chats.first?.weekly ?? 0, 4, accuracy: 1e-9)
+        XCTAssertEqual(rebuilt[0].chats.first?.id, "b")
+        XCTAssertEqual(rebuilt[0].rebuilt, true)
+        var saved = rebuilt[0]; saved.rebuilt = nil; saved.chats = []
+        let merged = ChatWeeks.merge(stored: [saved], adding: rebuilt)
+        XCTAssertEqual(merged.count, 2)
+        XCTAssertNil(merged[0].rebuilt, "a week saved at its reset is kept as it was")
+        XCTAssertEqual(merged[1].rebuilt, true)
+    }
+
+    func testBackfillQueueTimeoutsAndCombine() {
+        var st = ChatTracking.Store()
+        var a = ChatTracking.ChatInfo(); a.stale = true; a.updatedAt = "2026-11-03"
+        var b = ChatTracking.ChatInfo(); b.stale = true; b.updatedAt = "2026-11-02"
+        st.chats = ["a": a, "b": b]
+        var state = ChatBackfill.State(from: t0.addingTimeInterval(-30 * 86400), started: t0)
+        XCTAssertEqual(ChatBackfill.want(st, state), ["b", "a"], "oldest change first")
+        XCTAssertFalse(ChatBackfill.finished(st, state, now: t0), "not listed yet")
+        for _ in 0..<ChatBackfill.maxAttempts { ChatBackfill.noteTimeout(sent: ["b"], state: &state, store: &st) }
+        XCTAssertEqual(ChatBackfill.want(st, state), ["a"], "gives up on a chat that keeps timing out")
+        state.listed = true
+        st.chats["a"]!.stale = false
+        XCTAssertTrue(ChatBackfill.finished(st, state, now: t0))
+        var never = ChatBackfill.State(from: t0, started: t0)
+        never.listed = false
+        XCTAssertTrue(ChatBackfill.finished(st, never, now: t0.addingTimeInterval(ChatBackfill.giveUpAfter + 1)), "stops after 2 days")
+
+        var bf = ChatTracking.Store(); var old = ChatTracking.ChatInfo(); old.title = "Old"; old.events = [[100, 5], [200, 5]]; bf.chats["c"] = old
+        var cur = ChatTracking.Store(); var now = ChatTracking.ChatInfo(); now.title = "New title"; now.events = [[200, 5], [300, 7]]; cur.chats["c"] = now
+        var code = ChatTracking.Store(); code.code["s"] = ChatTracking.CodeSession(title: "S", events: ["m": [150, 9]])
+        let all = ChatBackfill.combined(backfill: bf, current: cur, code: code)
+        XCTAssertEqual(all.chats["c"]?.events.map { $0[0] }, [100, 200, 300], "each message once")
+        XCTAssertEqual(all.chats["c"]?.title, "New title")
+        XCTAssertEqual(ChatTracking.events(all).count, 4)
+
+        let r = Reading(ts: t0, key: "weekly_all", label: "W", percent: 1, resetsAt: nil)
+        XCTAssertEqual(ChatBackfill.mergeReadings([r], [r, Reading(ts: t0, key: "session", label: "S", percent: 1, resetsAt: nil)]).count, 2)
+
+        let args = ChatTracking.pageArguments(ChatTracking.Store(), now: t0, since: Date(timeIntervalSince1970: 1_793_523_600), want: ["x"], max: 5, limit: 50, pages: 12)
+        XCTAssertTrue(args.contains("\"pages\":12"))
+        XCTAssertTrue(args.contains("\"limit\":50"))
+        XCTAssertTrue(args.contains("\"want\":[\"x\"]"))
+        XCTAssertTrue(args.contains("2026-11-01T09:00:00"))
+    }
+
     func testCodeTranscriptsDedupeAndIncremental() throws {
         let proj = tmp.appendingPathComponent("projects/-Users-x-Proj")
         try FileManager.default.createDirectory(at: proj, withIntermediateDirectories: true)

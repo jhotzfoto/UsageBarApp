@@ -32,6 +32,7 @@ public enum ChatWeeks {
         public var othersWeekly = 0.0
         public var unattributedSession = 0.0      // use with no tracked chat activity
         public var unattributedWeekly = 0.0
+        public var rebuilt: Bool?                 // rebuilt afterwards by the one-time backfill
         public var start: Date { reset.addingTimeInterval(-ChatWeeks.weekLength) }
     }
 
@@ -89,6 +90,27 @@ public enum ChatWeeks {
                             events: events, limit: savedChats))
         }
         return Array(out.sorted { $0.reset > $1.reset }.prefix(keepWeeks))
+    }
+
+    /// Every finished week the readings cover (the backfill): rebuilt from all readings and activity.
+    public static func rebuild(readings: [Reading], events: [ChatTracking.Event], now: Date) -> [Week] {
+        guard let first = readings.map(\.ts).min() else { return [] }
+        let sRows = ChatTracking.attribute(readings: readings, events: events)
+        let wRows = attribute(readings: readings, events: events)
+        let resets = Set(readings.filter { $0.key == weeklyKey }.compactMap { $0.resetsAt.map(History.minute) })
+            .filter { $0 <= now && $0 > first }
+        return resets.sorted(by: >).map { r in
+            var w = week(reset: r, readings: readings, sessionRows: sRows, weeklyRows: wRows, events: events, limit: savedChats)
+            w.rebuilt = true
+            return w
+        }
+    }
+
+    /// Adds rebuilt weeks that aren't saved yet (a saved week is never changed).
+    public static func merge(stored: [Week], adding: [Week]) -> [Week] {
+        let have = Set(stored.map { History.minute($0.reset) })
+        return Array((stored + adding.filter { !have.contains(History.minute($0.reset)) })
+            .sorted { $0.reset > $1.reset }.prefix(keepWeeks))
     }
 
     public static func load(_ url: URL) -> [Week] {

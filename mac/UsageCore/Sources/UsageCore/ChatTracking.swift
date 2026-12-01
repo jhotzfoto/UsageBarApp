@@ -67,8 +67,13 @@ public enum ChatTracking {
       var org=ARGS.org;
       if(!org){var orgs=await get("/api/organizations");
         for(var i=0;i<orgs.length;i++){if((orgs[i].capabilities||[]).indexOf("chat")>=0){org=orgs[i].uuid;break;}}}
-      var list=await get("/api/organizations/"+org+"/chat_conversations_v2?limit=30&offset=0&archived=false&consistency=strong");
-      var items=(list.data||list).map(function(c){return {uuid:c.uuid,title:c.name||"",updated_at:c.updated_at,platform:c.platform||"",model:c.model||""};});
+      var lim=ARGS.limit||30, pages=ARGS.pages||1, items=[];
+      for(var p=0;p<pages;p++){
+        var list=await get("/api/organizations/"+org+"/chat_conversations_v2?limit="+lim+"&offset="+(p*lim)+"&archived=false&consistency=strong");
+        var arr=list.data||list;
+        arr.forEach(function(c){items.push({uuid:c.uuid,title:c.name||"",updated_at:c.updated_at,platform:c.platform||"",model:c.model||""});});
+        if(arr.length<lim || (arr.length && arr[arr.length-1].updated_at<ARGS.cutoff)) break;
+      }
       var want=(ARGS.want||[]).slice();
       items.forEach(function(c){
         if(ARGS.known[c.uuid]!==c.updated_at && c.updated_at>=ARGS.cutoff && want.indexOf(c.uuid)<0) want.push(c.uuid);
@@ -167,12 +172,17 @@ public enum ChatTracking {
     public static let pausedNoTab = "Chat tracking paused: open claude.ai in Chrome"
     public static let pausedJSOff = "Chat tracking paused: turn on Chrome > View > Developer > Allow JavaScript from Apple Events"
 
+    static func cutoffText(_ d: Date) -> String { CSV.iso(d).replacingOccurrences(of: "+00:00", with: "") }
+
     /// Arguments for one pass: known chats (unchanged ones are skipped) and chats still pending.
-    public static func pageArguments(_ st: Store, now: Date) -> String {
-        let cutoff = CSV.iso(now.addingTimeInterval(-keepDays * 86400)).replacingOccurrences(of: "+00:00", with: "")
+    /// The backfill (see `ChatBackfill`) passes an earlier `since`, an explicit `want` order, and lists
+    /// more of the chat list (`limit` per page, up to `pages` pages).
+    public static func pageArguments(_ st: Store, now: Date, since: Date? = nil, want: [String]? = nil,
+                                     max: Int = maxDetailsPerPass, limit: Int = 30, pages: Int = 1) -> String {
+        let cutoff = cutoffText(since ?? now.addingTimeInterval(-keepDays * 86400))
         let known = st.chats.filter { !$0.value.stale }.mapValues { $0.updatedAt }
-        let want = st.chats.filter { $0.value.stale }.map(\.key)
-        var args: [String: Any] = ["known": known, "want": want, "cutoff": cutoff, "max": maxDetailsPerPass]
+        let want = want ?? st.chats.filter { $0.value.stale }.map(\.key)
+        var args: [String: Any] = ["known": known, "want": want, "cutoff": cutoff, "max": max, "limit": limit, "pages": pages]
         if let o = st.org { args["org"] = o }
         let data = (try? JSONSerialization.data(withJSONObject: args)) ?? Data("{}".utf8)
         return pageScript.replacingOccurrences(of: "__ARGS__", with: String(decoding: data, as: UTF8.self))
@@ -180,7 +190,7 @@ public enum ChatTracking {
 
     /// Applies the page's answer; returns a status message when tracking should show as paused.
     @discardableResult
-    public static func apply(pageOutput out: String, to st: inout Store, now: Date) -> String? {
+    public static func apply(pageOutput out: String, to st: inout Store, now: Date, since: Date? = nil) -> String? {
         if out == "NO_TAB" || out.isEmpty { return pausedNoTab }
         if out == "TIMEOUT" || out == "GONE" { return "Chat tracking paused: claude.ai didn't answer in time" }
         guard let obj = try? JSONSerialization.jsonObject(with: Data(out.utf8)) as? [String: Any] else {
@@ -190,7 +200,7 @@ public enum ChatTracking {
             return "Chat tracking paused: claude.ai \((obj["error"] as? String ?? "error").prefix(80))"
         }
         if let o = obj["org"] as? String { st.org = o }
-        let cutoff = CSV.iso(now.addingTimeInterval(-keepDays * 86400)).replacingOccurrences(of: "+00:00", with: "")
+        let cutoff = cutoffText(since ?? now.addingTimeInterval(-keepDays * 86400))
         for it in obj["items"] as? [[String: Any]] ?? [] {
             guard let uuid = it["uuid"] as? String else { continue }
             var c = st.chats[uuid] ?? ChatInfo()
@@ -227,9 +237,9 @@ public enum ChatTracking {
     }
 
     /// Reads only what's new in each transcript since the last pass.
-    public static func updateCode(_ st: inout Store, root: URL, now: Date) {
+    public static func updateCode(_ st: inout Store, root: URL, now: Date, since: Date? = nil) {
         let fm = FileManager.default
-        let cutoff = now.addingTimeInterval(-keepDays * 86400)
+        let cutoff = since ?? now.addingTimeInterval(-keepDays * 86400)
         if st.modelsRead != true {
             // Stores from before models were recorded: read the transcripts again once to fill them in.
             st.offsets = [:]

@@ -15,6 +15,7 @@ final class ChatTracker {
         var modelRows: [ModelUsage.Row] = []   // tokens per day and model, long-term
         var weeklyRows: [ChatTracking.Row] = []  // weekly % split by chat
         var weeks: [ChatWeeks.Week] = []         // saved finished weeks, newest first
+        var backfill: String?                    // progress of the one-time rebuild of past weeks
     }
 
     private let storeURL: URL
@@ -42,6 +43,89 @@ final class ChatTracker {
 
     init(directory: URL) { storeURL = directory.appendingPathComponent("chats.json") }
 
+    // MARK: one-time backfill of past weeks (see ChatBackfill)
+
+    private var backfillDir: URL { storeURL.deletingLastPathComponent().appendingPathComponent("backfill") }
+    private var backfillStateURL: URL { backfillDir.appendingPathComponent("state.json") }
+    private var backfillStoreURL: URL { backfillDir.appendingPathComponent("chats.json") }
+
+    private func loadJSON<T: Decodable>(_ t: T.Type, _ url: URL) -> T? {
+        guard let d = try? Data(contentsOf: url) else { return nil }
+        return try? SnapshotStore.decoder.decode(t, from: d)
+    }
+    private func saveJSON<T: Encodable>(_ v: T, _ url: URL) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? SnapshotStore.encoder.encode(v).write(to: url, options: .atomic)
+    }
+
+    private func backfillText(_ st: ChatTracking.Store, _ state: ChatBackfill.State) -> String {
+        state.listed
+            ? "Rebuilding past weeks: \(ChatBackfill.remaining(st, state)) claude.ai chats left to read (a few every 5 minutes, while claude.ai is open in Chrome)."
+            : "Rebuilding past weeks: waiting to read your claude.ai chat list (needs claude.ai open in Chrome)."
+    }
+
+    /// One backfill step per pass, until done. Returns its progress line, or nil when finished.
+    private func backfillStep(current: ChatTracking.Store, readings: [Reading], includeChrome: Bool, now: Date) -> String? {
+        var state: ChatBackfill.State
+        if let s = loadJSON(ChatBackfill.State.self, backfillStateURL) {
+            if s.done != nil { return nil }
+            state = s
+        } else {
+            // First run: keep a copy of the detailed readings (the log rolls days older than 30 into one line).
+            let copy = backfillDir.appendingPathComponent("usage_log.csv")
+            if !FileManager.default.fileExists(atPath: copy.path) {
+                try? FileManager.default.createDirectory(at: backfillDir, withIntermediateDirectories: true)
+                try? FileManager.default.copyItem(at: storeURL.deletingLastPathComponent().appendingPathComponent("usage_log.csv"), to: copy)
+            }
+            let r = ReadingsLog(directory: backfillDir).load()
+            guard let reset = r.first(where: { $0.key == ChatWeeks.weeklyKey && $0.resetsAt != nil })?.resetsAt else {
+                var none = ChatBackfill.State(from: now, started: now); none.done = now
+                saveJSON(none, backfillStateURL)
+                return nil
+            }
+            state = ChatBackfill.State(from: reset.addingTimeInterval(-ChatWeeks.weekLength), started: now)
+        }
+        var bst = loadJSON(ChatTracking.Store.self, backfillStoreURL) ?? ChatTracking.Store()
+        let chromeRunning = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == "com.google.Chrome" }
+        if includeChrome && chromeRunning {
+            for _ in 0..<ChatBackfill.jobsPerPass {
+                let want = ChatBackfill.want(bst, state)
+                if state.listed && want.isEmpty { break }
+                let sent = Array(want.prefix(ChatBackfill.detailsPerJob))
+                let args = ChatTracking.pageArguments(bst, now: now, since: state.from, want: sent, max: ChatBackfill.detailsPerJob,
+                                                      limit: ChatBackfill.listPageSize, pages: state.listed ? 1 : ChatBackfill.listPages)
+                guard let out = try? Shell.run("/usr/bin/osascript", ChatTracking.osascriptArguments(args), timeout: 25) else { break }
+                if out == "TIMEOUT" || out == "GONE" {
+                    ChatBackfill.noteTimeout(sent: sent, state: &state, store: &bst)
+                    continue
+                }
+                if ChatTracking.apply(pageOutput: out, to: &bst, now: now, since: state.from) != nil { break }
+                state.listed = true
+            }
+            saveJSON(bst, backfillStoreURL)
+        }
+        guard !includeChrome || ChatBackfill.finished(bst, state, now: now) else {
+            saveJSON(state, backfillStateURL)
+            return backfillText(bst, state)
+        }
+        // Finish: all readings, every transcript still on disk, all chats read; rebuild and save the weeks.
+        let all = ChatBackfill.mergeReadings(ReadingsLog(directory: backfillDir).load(), readings)
+        var code = ChatTracking.Store()
+        ChatTracking.updateCode(&code, root: codeRoot, now: now, since: state.from)
+        let ev = ChatTracking.events(ChatBackfill.combined(backfill: bst, current: current, code: code))
+        let rebuilt = ChatWeeks.rebuild(readings: all, events: ev, now: now)
+        try? ChatWeeks.save(ChatWeeks.merge(stored: ChatWeeks.load(weeksURL), adding: rebuilt), to: weeksURL)
+        state.done = now
+        state.weeks = rebuilt.count
+        saveJSON(state, backfillStateURL)
+        return nil
+    }
+
+    private func backfillStatus() -> String? {
+        guard let state = loadJSON(ChatBackfill.State.self, backfillStateURL), state.done == nil else { return nil }
+        return backfillText(loadJSON(ChatTracking.Store.self, backfillStoreURL) ?? ChatTracking.Store(), state)
+    }
+
     func load() -> ChatTracking.Store {
         guard let d = try? Data(contentsOf: storeURL) else { return ChatTracking.Store() }
         return (try? SnapshotStore.decoder.decode(ChatTracking.Store.self, from: d)) ?? ChatTracking.Store()
@@ -61,7 +145,8 @@ final class ChatTracker {
         return Result(rows: rows, events: ev, status: st.status,
                       projects: st.code.compactMapValues(\.project), checkedAt: st.checkedAt ?? .distantPast,
                       modelRows: modelRows(ev, now: Date()), weeklyRows: wRows,
-                      weeks: weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: Date()))
+                      weeks: weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: Date()),
+                      backfill: backfillStatus())
     }
 
     func pass(readings: [Reading], includeChrome: Bool, completion: @escaping (Result) -> Void) {
@@ -81,6 +166,7 @@ final class ChatTracker {
             st.status = status
             st.checkedAt = now
             self.save(st)
+            let backfill = self.backfillStep(current: st, readings: readings, includeChrome: includeChrome, now: now)
             let ev = ChatTracking.events(st)
             let rows = ChatTracking.attribute(readings: readings, events: ev)
             let models = self.modelRows(ev, now: now)
@@ -88,7 +174,8 @@ final class ChatTracker {
             let wRows = ChatWeeks.attribute(readings: readings, events: ev)
             let result = Result(rows: rows, events: ev, status: status, projects: st.code.compactMapValues(\.project),
                                 checkedAt: now, modelRows: models, weeklyRows: wRows,
-                                weeks: self.weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: now))
+                                weeks: self.weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: now),
+                                backfill: backfill)
             DispatchQueue.main.async {
                 self.running = false
                 completion(result)
