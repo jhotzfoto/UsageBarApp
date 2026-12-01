@@ -583,6 +583,12 @@ struct DaysCard: View {
     let days: [History.Day]
     let style: ChartStyle
     @State private var hover: Date?
+    @State private var earlierOpen = false
+
+    /// Start of the current weekly-limit week (a day counts as this week if any of it is).
+    private var weekStart: Date {
+        model.snapshot?.weekly?.resetsAt.map { $0.addingTimeInterval(-7 * 86400) } ?? model.now.addingTimeInterval(-7 * 86400)
+    }
 
     /// The day under the pointer: hours running, idle, sessions and average peak.
     private func dayHover() -> some ChartContent {
@@ -630,7 +636,19 @@ struct DaysCard: View {
                 .frame(height: 170)
                 Legend(items: [("Session running", HistoryPalette.running), ("Idle (missed)", HistoryPalette.missed)])
                 Divider().padding(.vertical, 4)
-                DayList(days: Array(days.reversed()))
+                let newest = Array(days.reversed())
+                let thisWeek = newest.filter { $0.date.addingTimeInterval(86400) > weekStart }
+                let earlier = newest.filter { $0.date.addingTimeInterval(86400) <= weekStart }
+                Text("This weekly-limit week, since \(weekStart.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour()))")
+                    .font(.caption).foregroundStyle(.secondary)
+                DayList(days: thisWeek)
+                if !earlier.isEmpty {
+                    Foldable(title: "Earlier days (\(earlier.count))",
+                             open: RenderHistory.active ? .constant(true) : $earlierOpen, indent: 0) {
+                        DayList(days: earlier, showHeader: false)
+                    }
+                    .padding(.top, 4)
+                }
             }
         }
     }
@@ -641,11 +659,22 @@ struct DaysCard: View {
 struct DayList: View {
     @EnvironmentObject var model: UsageModel
     let days: [History.Day]
+    var showHeader = true
 
     private let dateW: CGFloat = 64, colW: CGFloat = 74, peakW: CGFloat = 110
 
     var body: some View {
         VStack(spacing: 0) {
+            if showHeader { header }
+            ForEach(Array(days.enumerated()), id: \.element.id) { i, d in
+                row(d)
+                    .padding(.vertical, 7)
+                    .background(i % 2 == 1 ? Color.primary.opacity(0.03) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            }
+        }
+    }
+
+    private var header: some View {
             HStack(spacing: 14) {
                 Spacer().frame(width: dateW)
                 GeometryReader { g in
@@ -659,12 +688,6 @@ struct DayList: View {
                 head("Sessions", colW); head("Avg peak", peakW); head("Idle", colW); head("Weekly", colW)
             }
             .padding(.bottom, 6)
-            ForEach(Array(days.enumerated()), id: \.element.id) { i, d in
-                row(d)
-                    .padding(.vertical, 7)
-                    .background(i % 2 == 1 ? Color.primary.opacity(0.03) : .clear, in: RoundedRectangle(cornerRadius: 6))
-            }
-        }
     }
 
     private func head(_ s: String, _ w: CGFloat) -> some View {

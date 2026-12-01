@@ -190,6 +190,7 @@ struct ExtraRow: View {
 struct Foldable<Content: View>: View {
     let title: String
     @Binding var open: Bool
+    var indent: CGFloat = 2
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -206,7 +207,7 @@ struct Foldable<Content: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if open { content().padding(.leading, 2) }
+            if open { content().padding(.leading, indent) }
         }
     }
 }
