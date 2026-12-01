@@ -2,6 +2,15 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.12.2 — 2026-12-01 (History cards fold)
+**Changed**
+- **Every History card now folds, like the dropdown's chat lists.** History opens as a short list of
+  titles (Your day, 5-hour sessions, Days, Models by day, Weekly limit, Top chats, Chats by session);
+  click a title or its arrow to unfold it. Cards fold again the next time History opens. The four
+  summary tiles at the top stay visible.
+- The top chats card is titled "Top chats this week" when no past week is saved yet.
+- Design-check renders (`--render-history`) show every card unfolded and now wait for the chat data.
+
 ## 0.12.1 — 2026-12-01 (past weeks rebuilt)
 **Added**
 - **One-time rebuild of the past weeks** (Nov 1 to now: 4 finished weeks), so the History card's ‹ goes

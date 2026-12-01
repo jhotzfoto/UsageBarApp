@@ -87,7 +87,7 @@ enum RenderHistory {
     static func run(path: String, style: ChartStyle?) {
         let model = UsageModel()
         Task { @MainActor in
-            for _ in 0..<150 where model.readings.isEmpty { try? await Task.sleep(nanoseconds: 100_000_000) }
+            for _ in 0..<150 where model.readings.isEmpty || model.chats == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 NSApp.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
                 let view = HistoryContent(styleOverride: style).environmentObject(model)
@@ -181,17 +181,35 @@ struct Card<Content: View, Accessory: View>: View {
         self.title = title; self.subtitle = subtitle; self.accessory = accessory(); self.content = content()
     }
 
+    /// Folded by default, like the dropdown's chat lists: History opens as a short list of titles.
+    /// Each card unfolds with a click on its title, and folds again the next time History opens.
+    @State private var open = false
+
     var body: some View {
+        let isOpen = open || RenderHistory.active   // design-check renders show everything
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.title3.weight(.semibold))
-                    if let s = subtitle { Text(s).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                Button { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "chevron.right")
+                            .font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(title).font(.title3.weight(.semibold))
+                            if isOpen, let s = subtitle {
+                                Text(s).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .help(isOpen ? "Fold" : "Unfold")
                 Spacer(minLength: 12)
-                accessory
+                if isOpen { accessory }
             }
-            content
+            if isOpen { content }
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -913,7 +931,7 @@ struct ChatHistory: View {
         let windows = Set(rows.map(\.window)).sorted(by: >)
         let shown = showAll ? Array(windows.prefix(range * 3)) : Array(windows.prefix(8))
         let isCurrent = current != nil && i == 0
-        Card(isCurrent ? "Top chats this week" : "Top chats by week",
+        Card(isCurrent || weeks.isEmpty ? "Top chats this week" : "Top chats by week",
              subtitle: "Estimated use per chat, against both limits. Each rise in session % and in weekly % is split among the chats active at the time, by estimated tokens.",
              accessory: {
                  if !weeks.isEmpty {
