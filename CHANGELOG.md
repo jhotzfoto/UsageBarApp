@@ -2,6 +2,14 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.14.1 — 2026-12-01 (5-hour sessions: 1D to All)
+**Added**
+- **Time span buttons on the 5-hour sessions card, like a stock chart:** 1D · 2D · 3D · 1W · 2W · 1M ·
+  All (remembered; 1W to start). The chart, its axis (hours for short spans, dates for longer ones),
+  the stats and the folded summary follow the span. This card no longer follows the 7/14/30-day range.
+- For 1D to 3D in bar view, each session is drawn as a block across its real 5 hours (blue up to its
+  peak, amber for what was left), so gaps between blocks are idle time.
+
 ## 0.14.0 — 2026-12-01 (Claude Code on your other Macs)
 **Added**
 - **Claude Code used on your MacBook Air and iMac now counts in Top chats.** A small helper

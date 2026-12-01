@@ -66,7 +66,7 @@ struct HistoryContent: View {
     private func card(_ id: CardID, wins: [History.Window], days: [History.Day], weeks: [History.Week]) -> some View {
         switch id {
         case .day: DayTimelineCard(style: style)
-        case .sessions: SessionsCard(wins: wins, style: style)
+        case .sessions: SessionsCard(all: model.windows, style: style)
         case .weeklyLimit: WeeksCard(weeks: weeks, style: style)
         case .days: DaysCard(days: days, style: style)
         case .weekCompare: WeekCompareCard()
@@ -603,10 +603,72 @@ struct DayTimelineCard: View {
 
 // MARK: sessions
 
+/// How far back the 5-hour sessions chart looks, like a stock chart's 1D / 1W / 1M buttons.
+enum SessionSpan: String, CaseIterable, Identifiable {
+    case d1 = "1D", d2 = "2D", d3 = "3D", w1 = "1W", w2 = "2W", m1 = "1M", all = "All"
+    var id: String { rawValue }
+    var seconds: TimeInterval? {
+        switch self {
+        case .d1: return 86400
+        case .d2: return 2 * 86400
+        case .d3: return 3 * 86400
+        case .w1: return 7 * 86400
+        case .w2: return 14 * 86400
+        case .m1: return 30 * 86400
+        case .all: return nil
+        }
+    }
+    var label: String {
+        switch self {
+        case .d1: return "last day"
+        case .d2: return "last 2 days"
+        case .d3: return "last 3 days"
+        case .w1: return "last week"
+        case .w2: return "last 2 weeks"
+        case .m1: return "last month"
+        case .all: return "all history"
+        }
+    }
+}
+
 struct SessionsCard: View {
-    let wins: [History.Window]
+    @EnvironmentObject var model: UsageModel
+    let all: [History.Window]
     let style: ChartStyle
     @State private var hover: Date?
+    @AppStorage("sessionsSpan") private var spanRaw = SessionSpan.w1.rawValue
+    private var span: SessionSpan { SessionSpan(rawValue: spanRaw) ?? .w1 }
+
+    /// Sessions that ended (or are running) inside the chosen span.
+    private var wins: [History.Window] {
+        guard let s = span.seconds else { return all }
+        let from = model.now.addingTimeInterval(-s)
+        return all.filter { $0.reset > from }
+    }
+
+    private var domain: ClosedRange<Date> {
+        let now = model.now
+        let start = span.seconds.map { now.addingTimeInterval(-$0) } ?? (all.map(\.start).min() ?? now.addingTimeInterval(-86400))
+        let end = max(now, wins.map(\.reset).max() ?? now).addingTimeInterval((span.seconds ?? 30 * 86400) / 40)
+        return start...end
+    }
+
+    /// Hour ticks for a few days, day ticks beyond.
+    private var xAxis: some AxisContent {
+        let s = span.seconds ?? .infinity
+        let unit: Calendar.Component = s <= 3 * 86400 ? .hour : .day
+        let count = s <= 86400 ? 3 : s <= 3 * 86400 ? 12 : s <= 7 * 86400 ? 1 : s <= 14 * 86400 ? 2 : 5
+        return AxisMarks(values: .stride(by: unit, count: count)) { _ in
+            AxisGridLine()
+            if s <= 86400 {
+                AxisValueLabel(format: .dateTime.hour())
+            } else if s <= 3 * 86400 {
+                AxisValueLabel(format: .dateTime.weekday(.abbreviated).hour())
+            } else {
+                AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+            }
+        }
+    }
 
     /// The session nearest the pointer: when it ran, its peak and what was left.
     private func sessionHover() -> some ChartContent {
@@ -624,11 +686,20 @@ struct SessionsCard: View {
     }
 
     var body: some View {
+        let wins = self.wins
         let done = wins.filter(\.done)
         let avgPeak = average(done.map(\.peak))
+        let barWidth: CGFloat = span == .d1 ? 22 : span == .d2 || span == .d3 ? 14 : 9
         Card("5-hour sessions",
              subtitle: "How full each session got before it reset. The amber gap above the line is capacity you didn't use.",
-             summary: "\(done.count) sessions · average peak \(pct(avgPeak)) · \(pct(average(done.compactMap(\.unused)))) left unused on average") {
+             summary: "\(span.rawValue): \(done.count) sessions · average peak \(pct(avgPeak)) · \(pct(average(done.compactMap(\.unused)))) left unused on average",
+             accessory: {
+                 Picker("", selection: $spanRaw) {
+                     ForEach(SessionSpan.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                 }
+                 .pickerStyle(.segmented).labelsHidden().frame(width: 300)
+                 .help("How far back to show")
+             }) {
             if wins.isEmpty { Text("No sessions yet").foregroundStyle(.secondary) } else {
                 Chart {
                     if style == .line {
@@ -645,13 +716,28 @@ struct SessionsCard: View {
                                 .symbolSize(28)
                         }
                     } else {
+                        if (span.seconds ?? .infinity) <= 3 * 86400 {
+                            // Short spans: each session as a block across its real 5 hours.
+                            ForEach(wins) { w in
+                                let end = w.done ? w.reset : min(w.reset, model.now)
+                                RectangleMark(xStart: .value("Start", w.start.addingTimeInterval(300)), xEnd: .value("End", end.addingTimeInterval(-300)),
+                                              yStart: .value("Base", 0), yEnd: .value("Peak", w.peak))
+                                    .foregroundStyle(HistoryPalette.usage).cornerRadius(2)
+                                if let u = w.unused {
+                                    RectangleMark(xStart: .value("Start", w.start.addingTimeInterval(300)), xEnd: .value("End", w.reset.addingTimeInterval(-300)),
+                                                  yStart: .value("Peak", w.peak), yEnd: .value("Full", w.peak + u))
+                                        .foregroundStyle(HistoryPalette.missed.opacity(0.35)).cornerRadius(2)
+                                }
+                            }
+                        } else {
                         ForEach(wins) { w in
-                            BarMark(x: .value("Reset", w.reset), y: .value("Peak", w.peak), width: .fixed(9))
+                            BarMark(x: .value("Reset", w.reset), y: .value("Peak", w.peak), width: .fixed(barWidth))
                                 .foregroundStyle(HistoryPalette.usage).cornerRadius(2)
                             if let u = w.unused {
-                                BarMark(x: .value("Reset", w.reset), y: .value("Unused", u), width: .fixed(9))
+                                BarMark(x: .value("Reset", w.reset), y: .value("Unused", u), width: .fixed(barWidth))
                                     .foregroundStyle(HistoryPalette.missed.opacity(0.35)).cornerRadius(2)
                             }
+                        }
                         }
                     }
                     if let a = avgPeak {
@@ -665,13 +751,15 @@ struct SessionsCard: View {
                     sessionHover()
                 }
                 .hoverX($hover)
+                .chartXScale(domain: domain)
+                .chartXAxis { xAxis }
                 .chartYScale(domain: 0...100)
                 .chartYAxis { AxisMarks(values: [0, 50, 100]) { v in AxisGridLine(); AxisValueLabel { Text("\(v.as(Int.self) ?? 0)%") } } }
                 .frame(height: 190)
                 Legend(items: [("Session peak", HistoryPalette.usage), ("Left unused", HistoryPalette.missed.opacity(0.35))])
                 Divider().padding(.vertical, 2)
                 StatRow(stats: [
-                    Stat(value: "\(done.count)", label: "sessions"),
+                    Stat(value: "\(done.count)", label: "sessions, \(span.label)"),
                     Stat(value: pct(avgPeak), label: "average peak", color: HistoryPalette.usage),
                     Stat(value: pct(done.map(\.peak).max()), label: "fullest"),
                     Stat(value: pct(average(done.compactMap(\.unused))), label: "left unused, average", color: HistoryPalette.missed),
