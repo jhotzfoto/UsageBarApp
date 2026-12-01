@@ -2,6 +2,13 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.12.3 — 2026-12-01 (Days list: this week first)
+**Changed**
+- **The Days card's day-by-day list (the hour-by-hour coloured squares) now shows only the current
+  weekly-limit week** (since the last weekly reset, Sunday 4 AM; a day counts if any of it is in the
+  week). Days before that sit under their own fold, "Earlier days (N)", folded each time History opens.
+  The chart above still covers the whole 7/14/30-day range.
+
 ## 0.12.2 — 2026-12-01 (History cards fold)
 **Changed**
 - **Every History card now folds, like the dropdown's chat lists.** History opens as a short list of
