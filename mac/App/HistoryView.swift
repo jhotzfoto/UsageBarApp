@@ -33,8 +33,13 @@ struct HistoryContent: View {
     @EnvironmentObject var model: UsageModel
     @AppStorage("historyRange") private var range = 14
     @AppStorage("historyChartStyle") private var styleRaw = ChartStyle.line.rawValue
+    @AppStorage("historyTab") private var tabRaw = HistoryTab.today.rawValue
+    @StateObject private var layout = HistoryLayout()   // new each time History opens: cards start folded
+    @State private var endTarget = false
     var styleOverride: ChartStyle? = nil   // design check renders only
+    var tabOverride: HistoryTab? = nil     // design check renders only
     private var style: ChartStyle { styleOverride ?? ChartStyle(rawValue: styleRaw) ?? .line }
+    private var tab: HistoryTab { tabOverride ?? HistoryTab(rawValue: tabRaw) ?? .today }
 
     var body: some View {
         let now = model.now
@@ -47,14 +52,59 @@ struct HistoryContent: View {
         VStack(alignment: .leading, spacing: 16) {
             header(start: start)
             OverviewTiles(wins: wins, days: days, range: range)
-            DayTimelineCard(style: style)
-            SessionsCard(wins: wins, style: style)
-            DaysCard(days: days, style: style)
-            ModelsCard(range: range, style: style)
-            WeeksCard(weeks: weeks, style: style)
-            ChatHistory(range: range)
+            tabBar
+            ForEach(layout.cards(in: tab)) { id in
+                card(id, wins: wins, days: days, weeks: weeks).environment(\.cardID, id)
+            }
+            endDropZone
         }
         .padding(24)
+        .environmentObject(layout)
+    }
+
+    @ViewBuilder
+    private func card(_ id: CardID, wins: [History.Window], days: [History.Day], weeks: [History.Week]) -> some View {
+        switch id {
+        case .day: DayTimelineCard(style: style)
+        case .sessions: SessionsCard(wins: wins, style: style)
+        case .weeklyLimit: WeeksCard(weeks: weeks, style: style)
+        case .days: DaysCard(days: days, style: style)
+        case .weekCompare: WeekCompareCard()
+        case .heatmap: HeatmapCard()
+        case .models: ModelsCard(range: range, style: style)
+        case .topChats: TopChatsCard()
+        case .chatsBySession: ChatsBySessionCard(range: range)
+        }
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 14) {
+            Picker("", selection: Binding(get: { tab }, set: { tabRaw = $0.rawValue })) {
+                ForEach(HistoryTab.allCases) { t in Text(t.title).tag(t) }
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(width: 420)
+            Spacer()
+            Text("Drag a title to reorder · right-click to move to another tab")
+                .font(.caption).foregroundStyle(.secondary)
+            let all = layout.allOpen(in: tab)
+            Button(all ? "Fold all" : "Unfold all") { withAnimation(.easeOut(duration: 0.15)) { layout.setAll(!all, in: tab) } }
+        }
+        .padding(.top, 4)
+    }
+
+    /// Drop a card here to move it to the end of this tab.
+    private var endDropZone: some View {
+        RoundedRectangle(cornerRadius: 10)
+            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            .foregroundStyle(endTarget ? Color.accentColor : .clear)
+            .overlay { if endTarget { Text("Move to the end of \(tab.title)").font(.caption).foregroundStyle(.secondary) } }
+            .frame(height: 34)
+            .contentShape(Rectangle())
+            .dropDestination(for: String.self) { items, _ in
+                guard let c = items.first.flatMap(CardID.init(rawValue:)) else { return false }
+                withAnimation(.easeOut(duration: 0.2)) { layout.move(c, to: tab) }
+                return true
+            } isTargeted: { endTarget = $0 }
     }
 
     private func header(start: Date?) -> some View {
@@ -78,19 +128,22 @@ struct HistoryContent: View {
     }
 }
 
-/// Design check: `UsageBarApp --render-history <path>` renders History with the real data to
-/// <path>-light.png and <path>-dark.png and quits. Read only: it never fetches or writes data.
+/// Design check: `UsageBarApp --render-history <path>` renders each History tab with the real data to
+/// <path>-<tab>-light.png and <path>-<tab>-dark.png and quits. Read only: it never fetches or writes data.
 @MainActor
 enum RenderHistory {
     static var active = false   // the app then skips polling, so nothing is fetched or written
+    static var folded = false   // --folded: show cards folded (their summary lines) instead of open
+    static var showsOpen: Bool { active && !folded }
 
     static func run(path: String, style: ChartStyle?) {
         let model = UsageModel()
         Task { @MainActor in
             for _ in 0..<150 where model.readings.isEmpty || model.chats == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+            for tab in HistoryTab.allCases {
             for (name, scheme) in [("light", ColorScheme.light), ("dark", ColorScheme.dark)] {
                 NSApp.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-                let view = HistoryContent(styleOverride: style).environmentObject(model)
+                let view = HistoryContent(styleOverride: style, tabOverride: tab).environmentObject(model)
                     .frame(width: 1040)
                     .background(Color(nsColor: .windowBackgroundColor))
                     .environment(\.colorScheme, scheme)
@@ -98,8 +151,9 @@ enum RenderHistory {
                 r.scale = 1.5
                 if let tiff = r.nsImage?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
                    let png = rep.representation(using: .png, properties: [:]) {
-                    try? png.write(to: URL(fileURLWithPath: "\(path)-\(name).png"))
+                    try? png.write(to: URL(fileURLWithPath: "\(path)-\(tab.rawValue)-\(name).png"))
                 }
+            }
             }
             exit(0)
         }
@@ -174,38 +228,29 @@ func hoverMark(_ x: Date?, title: String, lines: [(String, Color)]) -> some Char
 struct Card<Content: View, Accessory: View>: View {
     let title: String
     let subtitle: String?
+    let summary: String?
     let accessory: Accessory
     let content: Content
 
-    init(_ title: String, subtitle: String? = nil, @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
-        self.title = title; self.subtitle = subtitle; self.accessory = accessory(); self.content = content()
+    init(_ title: String, subtitle: String? = nil, summary: String? = nil,
+         @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
+        self.title = title; self.subtitle = subtitle; self.summary = summary
+        self.accessory = accessory(); self.content = content()
     }
 
-    /// Folded by default, like the dropdown's chat lists: History opens as a short list of titles.
-    /// Each card unfolds with a click on its title, and folds again the next time History opens.
-    @State private var open = false
+    /// Folded by default, like the dropdown's chat lists: History opens as a list of titles, each with
+    /// a one-line summary. A click on the title unfolds it; dragging the title moves the card (drop it
+    /// on another card to go before it); right-click for move up/down, move to another tab, reset.
+    @EnvironmentObject private var layout: HistoryLayout
+    @Environment(\.cardID) private var cardID
+    @State private var localOpen = false
+    @State private var dropTarget = false
 
     var body: some View {
-        let isOpen = open || RenderHistory.active   // design-check renders show everything
+        let isOpen = RenderHistory.showsOpen || (cardID.map { layout.open.contains($0) } ?? localOpen)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
-                Button { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Image(systemName: "chevron.right")
-                            .font(.callout.weight(.semibold)).foregroundStyle(.secondary)
-                            .rotationEffect(.degrees(isOpen ? 90 : 0))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(title).font(.title3.weight(.semibold))
-                            if isOpen, let s = subtitle {
-                                Text(s).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(isOpen ? "Fold" : "Unfold")
+                header(isOpen: isOpen)
                 Spacer(minLength: 12)
                 if isOpen { accessory }
             }
@@ -214,13 +259,71 @@ struct Card<Content: View, Accessory: View>: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(HistoryPalette.cardFill))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(dropTarget ? Color.accentColor : Color.primary.opacity(0.07), lineWidth: dropTarget ? 2 : 1))
+        .overlay(alignment: .top) {
+            if dropTarget { Capsule().fill(Color.accentColor).frame(height: 4).offset(y: -10).padding(.horizontal, 8) }
+        }
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = cardID, let s = items.first, let c = CardID(rawValue: s) else { return false }
+            withAnimation(.easeOut(duration: 0.2)) { layout.move(c, before: id) }
+            return true
+        } isTargeted: { dropTarget = $0 && cardID != nil }
+    }
+
+    @ViewBuilder
+    private func header(isOpen: Bool) -> some View {
+        let button = Button {
+            withAnimation(.easeOut(duration: 0.15)) {
+                if let id = cardID { layout.toggle(id) } else { localOpen.toggle() }
+            }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "chevron.right")
+                    .font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.title3.weight(.semibold))
+                    if isOpen, let s = subtitle {
+                        Text(s).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    } else if !isOpen, let s = summary {
+                        Text(s).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(isOpen ? "Click to fold · drag to move · right-click for more" : "Click to unfold · drag to move · right-click for more")
+        if let id = cardID {
+            button
+                .draggable(id.rawValue) {
+                    Label(title, systemImage: "rectangle.stack").font(.headline)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(HistoryPalette.cardFill))
+                }
+                .contextMenu {
+                    let list = layout.cards(in: layout.tab(of: id))
+                    Button("Move up") { withAnimation { layout.move(id, by: -1) } }.disabled(list.first == id)
+                    Button("Move down") { withAnimation { layout.move(id, by: 1) } }.disabled(list.last == id)
+                    Menu("Move to tab") {
+                        ForEach(HistoryTab.allCases) { t in
+                            Button(t.title) { withAnimation { layout.move(id, to: t) } }.disabled(layout.tab(of: id) == t)
+                        }
+                    }
+                    Divider()
+                    Button("Reset order") { withAnimation { layout.reset() } }.disabled(!layout.isCustom)
+                }
+        } else {
+            button
+        }
     }
 }
 
 extension Card where Accessory == EmptyView {
-    init(_ title: String, subtitle: String? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title, subtitle: subtitle, accessory: { EmptyView() }, content: content)
+    init(_ title: String, subtitle: String? = nil, summary: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title, subtitle: subtitle, summary: summary, accessory: { EmptyView() }, content: content)
     }
 }
 
@@ -277,9 +380,9 @@ struct MiniBar: View {
     }
 }
 
-private func average(_ xs: [Double]) -> Double? { xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count) }
-private func pct(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))%" } ?? "–" }
-private func hrs(_ v: Double?) -> String { v.map { String(format: $0 < 10 ? "%.1f h" : "%.0f h", $0) } ?? "–" }
+func average(_ xs: [Double]) -> Double? { xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count) }
+func pct(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))%" } ?? "–" }
+func hrs(_ v: Double?) -> String { v.map { String(format: $0 < 10 ? "%.1f h" : "%.0f h", $0) } ?? "–" }
 
 // MARK: overview
 
@@ -354,7 +457,8 @@ struct DayTimelineCard: View {
         Card(isToday ? "Your day" : "Your day: \(day.formatted(.dateTime.weekday(.wide)))",
              subtitle: style == .line
                 ? "Your session % through the day. It climbs as you use Claude and drops at each reset."
-                : "Session % used in each half hour.") {
+                : "Session % used in each half hour.",
+             summary: "\(pct(tl.used)) used \(isToday ? "so far" : "") · \(hrs(tl.idleHours)) idle · \(pct(tl.unusedAtReset)) left at resets") {
             HStack(spacing: 6) {
                 Button { dayOffset += 1 } label: { Image(systemName: "chevron.left") }
                     .disabled(first.map { day <= $0 } ?? true)
@@ -523,7 +627,8 @@ struct SessionsCard: View {
         let done = wins.filter(\.done)
         let avgPeak = average(done.map(\.peak))
         Card("5-hour sessions",
-             subtitle: "How full each session got before it reset. The amber gap above the line is capacity you didn't use.") {
+             subtitle: "How full each session got before it reset. The amber gap above the line is capacity you didn't use.",
+             summary: "\(done.count) sessions · average peak \(pct(avgPeak)) · \(pct(average(done.compactMap(\.unused)))) left unused on average") {
             if wins.isEmpty { Text("No sessions yet").foregroundStyle(.secondary) } else {
                 Chart {
                     if style == .line {
@@ -605,7 +710,8 @@ struct DaysCard: View {
     }
 
     var body: some View {
-        Card("Days", subtitle: "Hours with a session running versus idle hours you could have used. Each row shows the day hour by hour.") {
+        Card("Days", subtitle: "Hours with a session running versus idle hours you could have used. Each row shows the day hour by hour.",
+             summary: days.last.map { "Today: \($0.windows) sessions, \(hrs($0.idleHours)) idle · this week: \(hrs(days.filter { $0.date.addingTimeInterval(86400) > weekStart }.reduce(0) { $0 + $1.idleHours })) idle" } ?? "No days yet") {
             if days.isEmpty { Text("No days yet").foregroundStyle(.secondary) } else {
                 Chart {
                     ForEach(days) { d in
@@ -644,7 +750,7 @@ struct DaysCard: View {
                 DayList(days: thisWeek)
                 if !earlier.isEmpty {
                     Foldable(title: "Earlier days (\(earlier.count))",
-                             open: RenderHistory.active ? .constant(true) : $earlierOpen, indent: 0) {
+                             open: RenderHistory.showsOpen ? .constant(true) : $earlierOpen, indent: 0) {
                         DayList(days: earlier, showHeader: false)
                     }
                     .padding(.top, 4)
@@ -747,7 +853,7 @@ struct DayStrip: View {
 
 // MARK: models
 
-private func tokens(_ n: Double) -> String {
+func tokens(_ n: Double) -> String {
     n >= 1e9 ? String(format: "%.1fB", n / 1e9) : n >= 1e6 ? String(format: "%.1fM", n / 1e6)
         : n >= 1e3 ? String(format: "%.0fK", n / 1e3) : String(Int(n))
 }
@@ -769,7 +875,8 @@ struct ModelsCard: View {
         let gains = ModelUsage.limitGains(readings: model.readings)
         let names = Self.order(days)
         Card("Models by day",
-             subtitle: "Which models you used each day, by tokens (Claude Code exact; claude.ai chats estimated, by each chat's model). Right: how much of each weekly limit Anthropic tracks you used that day.") {
+             subtitle: "Which models you used each day, by tokens (Claude Code exact; claude.ai chats estimated, by each chat's model). Right: how much of each weekly limit Anthropic tracks you used that day.",
+             summary: days.last.map { d in "Latest day: \(tokens(d.total)) tokens · " + d.models.prefix(2).map { "\($0.name) \(Int(($0.tokens / max(1, d.total) * 100).rounded()))%" }.joined(separator: " · ") } ?? "No model data yet") {
             if days.isEmpty {
                 Text("No model data yet. It fills in as chat tracking runs.").foregroundStyle(.secondary)
             } else {
@@ -871,6 +978,7 @@ struct ModelsCard: View {
 // MARK: weeks
 
 struct WeeksCard: View {
+    @EnvironmentObject var model: UsageModel
     let weeks: [History.Week]
     let style: ChartStyle
     @State private var hover: Date?
@@ -888,7 +996,29 @@ struct WeeksCard: View {
     }
 
     var body: some View {
-        Card("Weekly limit", subtitle: "How your weekly limit filled up, one line per week. Steeper means a heavier week.") {
+        let now = model.now
+        let w = model.snapshot?.weekly
+        let used = w?.effectivePercent(at: now)
+        let pace = w.flatMap { model.pace(for: $0) }
+        let budget = w.flatMap { Trends.dailyBudget(percent: $0.effectivePercent(at: now), resetsAt: $0.resetsAt, now: now) }
+        let paceText = pace.map { p in
+            p.hitsLimitAt.map { "100% \($0.formatted(.dateTime.weekday(.abbreviated).hour().minute()))" }
+                ?? "~\(Int(min(100, p.projectedAtReset).rounded()))% at reset"
+        }
+        Card("Weekly limit", subtitle: "How your weekly limit filled up, one line per week. Steeper means a heavier week.",
+             summary: [used.map { "\(pct($0)) used" }, paceText.map { "at this pace " + $0 },
+                       budget.map { "\(Int($0.perDay.rounded()))% a day to spare" }].compactMap { $0 }.joined(separator: " · ")) {
+            if let used {
+                StatRow(stats: [
+                    Stat(value: pct(used), label: "used so far", color: UsageStyle.color(for: used)),
+                    Stat(value: paceText ?? "–", label: pace.map { "at this pace (\($0.basis))" } ?? "at this pace",
+                         color: (pace?.hitsLimitAt != nil) ? UsageStyle.red : .primary),
+                    Stat(value: budget.map { "\(Int($0.perDay.rounded()))% a day" } ?? "–",
+                         label: budget.map { String(format: "to last the %.1f days until reset", $0.days) } ?? "until reset",
+                         color: HistoryPalette.running),
+                ])
+                Divider().padding(.vertical, 2)
+            }
             if weeks.isEmpty { Text("No weeks yet").foregroundStyle(.secondary) } else {
                 Chart {
                     ForEach(weeks) { w in
@@ -940,22 +1070,18 @@ struct WeeksCard: View {
 
 // MARK: chats
 
-struct ChatHistory: View {
+struct TopChatsCard: View {
     @EnvironmentObject var model: UsageModel
-    let range: Int
-    @State private var showAll = false
     @State private var weekIndex = 0   // 0 = newest (the current week when there is one)
 
     var body: some View {
-        let rows = model.chats?.rows ?? []
         let current = model.currentWeek()
         let weeks = [current].compactMap { $0 } + (model.chats?.weeks ?? [])
         let i = min(weekIndex, max(0, weeks.count - 1))
-        let windows = Set(rows.map(\.window)).sorted(by: >)
-        let shown = showAll ? Array(windows.prefix(range * 3)) : Array(windows.prefix(8))
         let isCurrent = current != nil && i == 0
         Card(isCurrent || weeks.isEmpty ? "Top chats this week" : "Top chats by week",
              subtitle: "Estimated use per chat, against both limits. Each rise in session % and in weekly % is split among the chats active at the time, by estimated tokens.",
+             summary: summary(weeks.first),
              accessory: {
                  if !weeks.isEmpty {
                      WeekPicker(label: weekLabel(weeks[i], current: isCurrent),
@@ -969,7 +1095,25 @@ struct ChatHistory: View {
             if weeks.isEmpty || weeks[i].chats.isEmpty { Text("No tracked chats yet").foregroundStyle(.secondary) }
             if !weeks.isEmpty { WeekChats(week: weeks[i], current: isCurrent, hasPast: weeks.count > 1) }
         }
-        Card("Chats by session", subtitle: "Open a session to see which chats used it.") {
+    }
+
+    private func summary(_ w: ChatWeeks.Week?) -> String {
+        guard let w, let top = w.chats.first else { return "No tracked chats yet" }
+        return "#1 \(top.title) · \(String(format: "%.1f%%", top.weekly)) of the week · \(w.chats.count + w.othersCount) chats"
+    }
+}
+
+struct ChatsBySessionCard: View {
+    @EnvironmentObject var model: UsageModel
+    let range: Int
+    @State private var showAll = false
+
+    var body: some View {
+        let rows = model.chats?.rows ?? []
+        let windows = Set(rows.map(\.window)).sorted(by: >)
+        let shown = showAll ? Array(windows.prefix(range * 3)) : Array(windows.prefix(8))
+        Card("Chats by session", subtitle: "Open a session to see which chats used it.",
+             summary: windows.isEmpty ? "No sessions with tracked chats yet" : "\(windows.count) sessions with tracked chats in the last 8 days") {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(shown, id: \.self) { w in
                     let tot = ChatTracking.totals(rows, window: w)
