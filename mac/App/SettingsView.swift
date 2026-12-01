@@ -33,6 +33,25 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Stepper("Top chats shown: \(model.topChats)", value: $model.topChats, in: 1...25)
             }
+            Section("Other Macs") {
+                let macs = model.chats?.otherMacs ?? []
+                if macs.isEmpty {
+                    Text("No other Macs yet. On your MacBook Air and iMac, run helper/install-helper.sh from this project's folder in iCloud Drive; their Claude Code activity then counts in Top chats, marked with the Mac's name.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ForEach(macs, id: \.device) { m in
+                        let age = Date().timeIntervalSince(m.updatedAt)
+                        HStack {
+                            Label(m.device, systemImage: "desktopcomputer")
+                            Spacer()
+                            Text("\(m.sessions.count) sessions · updated \(m.updatedAt.formatted(.relative(presentation: .named)))")
+                                .foregroundStyle(age > 3600 ? UsageStyle.amber : .secondary)
+                        }
+                    }
+                    Text("Shared through iCloud Drive every 10 minutes while that Mac is awake. Amber: no update for over an hour.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Section("iPhone") {
                 Text(model.iphoneCopyAt.map { "iPhone copy last written \($0.formatted(date: .omitted, time: .shortened))" }
                      ?? (FileManager.default.fileExists(atPath: UsageModel.iphoneMirror.path)

@@ -12,6 +12,7 @@
 - 2026-12-01 (later): 0.12.2 installed: every History card folds (folded by default, like the dropdown lists); summary tiles stay. Checked with `--render-history` on real data.
 - 2026-12-01 (later): 0.12.3 installed: Days list shows this weekly-limit week; earlier days under an "Earlier days" fold. Render-checked.
 - 2026-12-01 (later): 0.12.4 installed: rebuild reads claude.ai chats back to back (~75 a minute). Backfill finished 16:52 ET: 4 past weeks saved (Nov 1–8, 8–15, 15–22, 22–29), 0 chats skipped; 90–95% of each week's weekly % matched to chats.
-- Next: glance at History (folded cards, ‹ through the 4 rebuilt weeks, Days list) and the dropdown. Josh pushes the local commits.
+- 2026-12-01 (evening): 0.13.0–0.14.0 installed: History tabs (Today / This week / Trends / Chats), drag-to-reorder cards + right-click move to tab, folded-card summaries, weekly pace forecast, week vs last week, when-you-work heatmap, chat search/filters/project groups, heavy-chat warnings (grew 3×, 150k+ tokens/reply; notification optional, off), and other-Mac helper (`helper/`, shares Claude Code activity via `sync/macs/`). 37 tests pass; all render-checked with real data.
+- Next: Josh runs `helper/install-helper.sh` on the MacBook Air and iMac, then checks Settings > General > Other Macs. Josh pushes the local commits.
 - 2026-11-26: research report on 5-hour vs weekly limits in `docs/reports/` (read v2). Pushes of anything with usage data are blocked for Claude; Josh pushes them.
 - Latest handoff: handoffs/handoff_2026-11-26_usagebarapp-iphone-history-widget_2.md. The 0.11.1 one still holds the app rules and how to build.
