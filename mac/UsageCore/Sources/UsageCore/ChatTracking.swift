@@ -28,6 +28,7 @@ public enum ChatTracking {
         public var stale = false
         public var events: [[Double]] = []        // [unix ts, tokens]
         public var model: String?
+        public var project: String?               // claude.ai project name, when the chat list gives it
     }
 
     public struct CodeSession: Codable, Equatable {
@@ -71,7 +72,7 @@ public enum ChatTracking {
       for(var p=0;p<pages;p++){
         var list=await get("/api/organizations/"+org+"/chat_conversations_v2?limit="+lim+"&offset="+(p*lim)+"&archived=false&consistency=strong");
         var arr=list.data||list;
-        arr.forEach(function(c){items.push({uuid:c.uuid,title:c.name||"",updated_at:c.updated_at,platform:c.platform||"",model:c.model||""});});
+        arr.forEach(function(c){items.push({uuid:c.uuid,title:c.name||"",updated_at:c.updated_at,platform:c.platform||"",model:c.model||"",project:(c.project&&c.project.name)||""});});
         if(arr.length<lim || (arr.length && arr[arr.length-1].updated_at<ARGS.cutoff)) break;
       }
       var want=(ARGS.want||[]).slice();
@@ -211,6 +212,7 @@ public enum ChatTracking {
             c.title = it["title"] as? String ?? ""
             c.platform = it["platform"] as? String ?? ""
             if let m = it["model"] as? String, !m.isEmpty { c.model = m }
+            if let p = it["project"] as? String, !p.isEmpty { c.project = p }
             c.updatedAt = upd
             st.chats[uuid] = c
         }

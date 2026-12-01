@@ -16,6 +16,7 @@ final class ChatTracker {
         var weeklyRows: [ChatTracking.Row] = []  // weekly % split by chat
         var weeks: [ChatWeeks.Week] = []         // saved finished weeks, newest first
         var backfill: String?                    // progress of the one-time rebuild of past weeks
+        var chatProjects: [String: String] = [:] // claude.ai chat id -> project name
     }
 
     private let storeURL: URL
@@ -150,7 +151,7 @@ final class ChatTracker {
                       projects: st.code.compactMapValues(\.project), checkedAt: st.checkedAt ?? .distantPast,
                       modelRows: modelRows(ev, now: Date()), weeklyRows: wRows,
                       weeks: weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: Date()),
-                      backfill: backfillStatus())
+                      backfill: backfillStatus(), chatProjects: st.chats.compactMapValues(\.project))
     }
 
     func pass(readings: [Reading], includeChrome: Bool, completion: @escaping (Result) -> Void) {
@@ -179,7 +180,7 @@ final class ChatTracker {
             let result = Result(rows: rows, events: ev, status: status, projects: st.code.compactMapValues(\.project),
                                 checkedAt: now, modelRows: models, weeklyRows: wRows,
                                 weeks: self.weeks(readings: readings, rows: rows, weeklyRows: wRows, events: ev, now: now),
-                                backfill: backfill)
+                                backfill: backfill, chatProjects: st.chats.compactMapValues(\.project))
             DispatchQueue.main.async {
                 self.running = false
                 completion(result)

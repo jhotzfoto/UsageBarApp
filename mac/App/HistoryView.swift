@@ -1073,6 +1073,8 @@ struct WeeksCard: View {
 struct TopChatsCard: View {
     @EnvironmentObject var model: UsageModel
     @State private var weekIndex = 0   // 0 = newest (the current week when there is one)
+    @State private var filter = ChatFilter()
+    @AppStorage("topChatsGrouped") private var grouped = false
 
     var body: some View {
         let current = model.currentWeek()
@@ -1092,14 +1094,31 @@ struct TopChatsCard: View {
             if let b = model.chats?.backfill {
                 Label(b, systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(.secondary)
             }
+            let heavy = model.heavyChats
+            if isCurrent && !heavy.isEmpty { HeavyChats(list: heavy) }
+            HStack(spacing: 12) {
+                TextField("Search chats or projects", text: $filter.text)
+                    .textFieldStyle(.roundedBorder).frame(width: 240)
+                Picker("", selection: $filter.source) {
+                    Text("All").tag("all"); Text("Chat").tag("chat"); Text("Code").tag("code")
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 170)
+                Toggle("Group by project", isOn: $grouped)
+                Spacer()
+            }
             if weeks.isEmpty || weeks[i].chats.isEmpty { Text("No tracked chats yet").foregroundStyle(.secondary) }
-            if !weeks.isEmpty { WeekChats(week: weeks[i], current: isCurrent, hasPast: weeks.count > 1) }
+            if !weeks.isEmpty {
+                WeekChats(week: weeks[i], current: isCurrent, hasPast: weeks.count > 1,
+                          filter: ChatFilter(text: filter.text, source: filter.source, grouped: grouped))
+            }
         }
     }
 
     private func summary(_ w: ChatWeeks.Week?) -> String {
         guard let w, let top = w.chats.first else { return "No tracked chats yet" }
+        let heavy = model.heavyChats.count
         return "#1 \(top.title) · \(String(format: "%.1f%%", top.weekly)) of the week · \(w.chats.count + w.othersCount) chats"
+            + (heavy > 0 ? " · ⚠︎ \(heavy) heavy" : "")
     }
 }
 
@@ -1163,15 +1182,37 @@ struct WeekPicker: View {
 }
 
 /// One week's table (Chat · Tokens · Session · Weekly limit · Type) and its totals line.
+/// What the top chats table shows: a search (title or project), Chat/Code only, grouped by project.
+struct ChatFilter: Equatable {
+    var text = ""
+    var source = "all"     // "all", "chat" or "code"
+    var grouped = false
+    var isActive: Bool { !text.trimmingCharacters(in: .whitespaces).isEmpty || source != "all" }
+}
+
+/// One week's table (Chat · Tokens · Session · Weekly limit · Type) and its totals line.
 struct WeekChats: View {
+    @EnvironmentObject var model: UsageModel
     let week: ChatWeeks.Week
     let current: Bool
     let hasPast: Bool
+    var filter = ChatFilter()
+
+    private func projectOf(_ c: ChatWeeks.Chat) -> String {
+        ChatInsights.project(id: c.id, source: c.source, codeFolders: model.chats?.projects ?? [:],
+                             chatProjects: model.chats?.chatProjects ?? [:])
+    }
 
     var body: some View {
-        let shown = Array(week.chats.prefix(15))
+        let q = filter.text.trimmingCharacters(in: .whitespaces).lowercased()
+        let matches = week.chats.filter { c in
+            (filter.source == "all" || c.source == filter.source)
+                && (q.isEmpty || c.title.lowercased().contains(q) || projectOf(c).lowercased().contains(q))
+        }
+        let shown = Array(matches.prefix(filter.isActive ? 60 : 15))
         let rest = week.chats.dropFirst(15)
         let top = max(0.1, shown.map(\.weekly).max() ?? 0.1)
+        let heavy = current ? model.heavyIDs : []
         VStack(alignment: .leading, spacing: 12) {
             if !shown.isEmpty {
                 VStack(spacing: 0) {
@@ -1184,32 +1225,42 @@ struct WeekChats: View {
                     }
                     .font(.caption2.weight(.semibold)).textCase(.uppercase).tracking(0.5).foregroundStyle(.secondary)
                     .padding(.horizontal, 6).padding(.bottom, 6)
-                    ForEach(Array(shown.enumerated()), id: \.element.id) { n, c in
-                        HStack(spacing: 12) {
-                            ChatTitle(id: c.id, title: c.title, source: c.source)
-                            Text(Int(c.tokens).formatted() + " tok").font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                                .frame(width: 96, alignment: .trailing)
-                            Text(String(format: "%.1f%%", c.session)).monospacedDigit().foregroundStyle(.secondary)
-                                .frame(width: 64, alignment: .trailing)
-                            HStack(spacing: 10) {
-                                MiniBar(percent: c.weekly / top * 100)
-                                Text(String(format: "%.1f%%", c.weekly)).monospacedDigit().fontWeight(.semibold).frame(width: 46, alignment: .trailing)
+                    if filter.grouped {
+                        let groups = Dictionary(grouping: shown, by: projectOf)
+                            .sorted { ($0.value.reduce(0) { $0 + $1.weekly }, $0.key) > ($1.value.reduce(0) { $0 + $1.weekly }, $1.key) }
+                        ForEach(groups, id: \.key) { g in
+                            HStack(spacing: 12) {
+                                Label(g.key, systemImage: "folder").font(.callout.weight(.semibold))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Text("\(g.value.count) chats").font(.caption).foregroundStyle(.secondary).frame(width: 96, alignment: .trailing)
+                                Text(String(format: "%.1f%%", g.value.reduce(0) { $0 + $1.session })).monospacedDigit().foregroundStyle(.secondary)
+                                    .frame(width: 64, alignment: .trailing)
+                                Text(String(format: "%.1f%%", g.value.reduce(0) { $0 + $1.weekly })).monospacedDigit().fontWeight(.semibold)
+                                    .frame(width: 144, alignment: .trailing)
+                                Spacer().frame(width: 56)
                             }
-                            .frame(width: 144)
-                            SourcePill(source: c.source)
+                            .padding(.horizontal, 6).padding(.top, 10).padding(.bottom, 4)
+                            rows(g.value, top: top, heavy: heavy)
                         }
-                        .font(.callout)
-                        .padding(.vertical, 5).padding(.horizontal, 6)
-                        .background(n % 2 == 1 ? Color.primary.opacity(0.03) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                    } else {
+                        rows(shown, top: top, heavy: heavy)
                     }
                 }
+            } else if filter.isActive {
+                Text("No chats match").foregroundStyle(.secondary)
             }
-            let shownSum = shown.reduce(0) { $0 + $1.weekly }
-            let others = rest.reduce(0) { $0 + $1.weekly } + week.othersWeekly
-            Text(String(format: "%@: %d%% of the weekly limit · these %d chats %.1f%% · other chats %.1f%% · no tracked chat %.1f%% (about %.1f sessions' worth: other devices, or while the Mac was asleep).",
-                        current ? "This week so far" : "That week", Int(week.used.rounded()), shown.count, shownSum, others,
-                        week.unattributedWeekly, week.unattributedSession / 100))
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if filter.isActive {
+                Text(String(format: "%d of %d saved chats match · %.1f%% of the weekly limit · %.1f%% of session use",
+                            matches.count, week.chats.count, matches.reduce(0) { $0 + $1.weekly }, matches.reduce(0) { $0 + $1.session }))
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                let shownSum = shown.reduce(0) { $0 + $1.weekly }
+                let others = rest.reduce(0) { $0 + $1.weekly } + week.othersWeekly
+                Text(String(format: "%@: %d%% of the weekly limit · these %d chats %.1f%% · other chats %.1f%% · no tracked chat %.1f%% (about %.1f sessions' worth: other devices, or while the Mac was asleep).",
+                            current ? "This week so far" : "That week", Int(week.used.rounded()), shown.count, shownSum, others,
+                            week.unattributedWeekly, week.unattributedSession / 100))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             Text("The weekly % moves in whole steps, so its column is rougher than the session one. "
                  + (current ? (hasPast ? "Use ‹ to see past weeks." : "Past weeks appear here after each weekly reset.")
                     : (week.rebuilt == true
@@ -1217,6 +1268,60 @@ struct WeekChats: View {
                        : "Saved at that week's reset.")))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    @ViewBuilder
+    private func rows(_ list: [ChatWeeks.Chat], top: Double, heavy: Set<String>) -> some View {
+        ForEach(Array(list.enumerated()), id: \.element.id) { n, c in
+            HStack(spacing: 12) {
+                HStack(spacing: 6) {
+                    if heavy.contains(c.id) {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(UsageStyle.amber)
+                            .help("Heavy chat: its replies now cost several times what they did at the start. See Heavy chats above.")
+                    }
+                    ChatTitle(id: c.id, title: c.title, source: c.source)
+                }
+                Text(Int(c.tokens).formatted() + " tok").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(width: 96, alignment: .trailing)
+                Text(String(format: "%.1f%%", c.session)).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(width: 64, alignment: .trailing)
+                HStack(spacing: 10) {
+                    MiniBar(percent: c.weekly / top * 100)
+                    Text(String(format: "%.1f%%", c.weekly)).monospacedDigit().fontWeight(.semibold).frame(width: 46, alignment: .trailing)
+                }
+                .frame(width: 144)
+                SourcePill(source: c.source)
+            }
+            .font(.callout)
+            .padding(.vertical, 5).padding(.horizontal, 6)
+            .background(n % 2 == 1 ? Color.primary.opacity(0.03) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        }
+    }
+}
+
+/// Chats active in the last day whose every reply re-reads a huge context, and what a fresh chat saves.
+struct HeavyChats: View {
+    let list: [ChatInsights.Heavy]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Heavy chats in the last day", systemImage: "exclamationmark.triangle.fill")
+                .font(.callout.weight(.semibold)).foregroundStyle(UsageStyle.amber)
+            Text("These chats have grown: each reply now re-reads a much bigger conversation than when they started. A fresh chat with a short summary of where you are would cost about what these did at the start.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ForEach(list.prefix(5)) { h in
+                HStack(spacing: 12) {
+                    ChatTitle(id: h.id, title: h.title, source: h.source)
+                    Text("~\(tokens(h.perReply)) tokens a reply · \(String(format: "%.0f", h.growth))× its start").monospacedDigit().foregroundStyle(.secondary).frame(width: 250, alignment: .trailing)
+                    Text("fresh chat: \(Int((h.saving * 100).rounded()))% less").monospacedDigit().fontWeight(.semibold)
+                        .foregroundStyle(HistoryPalette.running).frame(width: 150, alignment: .trailing)
+                    SourcePill(source: h.source)
+                }
+                .font(.callout)
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10).fill(UsageStyle.amber.opacity(0.08)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(UsageStyle.amber.opacity(0.35)))
     }
 }
 

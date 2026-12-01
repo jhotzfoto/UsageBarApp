@@ -2,6 +2,19 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.13.1 — 2026-12-01 (chat search, projects, heavy chats)
+**Added**
+- **Search and filter top chats:** search by chat or project name; show All, Chat or Code only. The
+  totals line then shows how much of the weekly limit and of session use the matches account for.
+- **Group by project:** Claude Code chats by their project folder; claude.ai chats by their claude.ai
+  project when the chat list provides it (read from now on), otherwise "No project". Each group shows
+  its chat count and totals.
+- **Heavy-chat warnings:** a chat is flagged when its latest replies cost 150k+ tokens each and at least
+  3× what its first replies did (it grew, so a fresh chat would help; chats that were big from the
+  start, like tool-heavy ones, aren't flagged). The Top chats card lists them with tokens per reply,
+  growth, and how much less a fresh chat would use; ⚠︎ marks them in the tables and in the dropdown.
+  Optional notification (Settings > Alerts > Heavy chat, off by default), at most once a day per chat.
+
 ## 0.13.0 — 2026-12-01 (History tabs, reordering, trends)
 **Added**
 - **Tabs in History:** Today (Your day, 5-hour sessions) · This week (Weekly limit, Days) · Trends

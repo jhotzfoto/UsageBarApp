@@ -33,6 +33,8 @@ final class UsageModel: ObservableObject {
     @Published var refreshMinutes: Int { didSet { UserDefaults.standard.set(refreshMinutes, forKey: "refreshMinutes") } }
     @Published var menuBarIcon: Bool { didSet { UserDefaults.standard.set(menuBarIcon, forKey: "menuBarIcon") } }
     @Published var chromeTracking: Bool { didSet { UserDefaults.standard.set(chromeTracking, forKey: "chromeTracking") } }
+    /// Notify when a chat active in the last hour gets heavy (off by default; History always flags them).
+    @Published var heavyChatAlert: Bool { didSet { UserDefaults.standard.set(heavyChatAlert, forKey: "heavyChatAlert") } }
     @Published var topChats: Int { didSet { UserDefaults.standard.set(topChats, forKey: "topChats") } }
 
     let alerts = AlertManager()
@@ -62,6 +64,7 @@ final class UsageModel: ObservableObject {
         let saved = d.integer(forKey: "refreshMinutes")
         refreshMinutes = Self.refreshChoices.contains(saved) ? saved : 5
         chromeTracking = d.object(forKey: "chromeTracking") as? Bool ?? true
+        heavyChatAlert = d.object(forKey: "heavyChatAlert") as? Bool ?? false
         menuBarIcon = d.bool(forKey: "menuBarIcon")
         phoneKeyAlert = d.object(forKey: "phoneKeyAlert") as? Bool ?? true
         let tc = d.integer(forKey: "topChats")
@@ -250,7 +253,28 @@ final class UsageModel: ObservableObject {
         let since = Date().addingTimeInterval(-ChatTracking.keepDays * 86400 - History.sessionLength)
         tracker.pass(readings: readings.filter { $0.ts >= since }, includeChrome: chromeTracking) { [weak self] r in
             self?.chats = r
+            self?.checkHeavyChats()
         }
+    }
+
+    /// Chats active in the last day whose replies now cost 150k+ tokens and 3× their first ones.
+    var heavyChats: [ChatInsights.Heavy] { ChatInsights.heavy(events: chats?.events ?? [], now: now) }
+    var heavyIDs: Set<String> { Set(heavyChats.map(\.id)) }
+
+    /// One notification per heavy chat a day, only for chats used in the last hour.
+    private func checkHeavyChats() {
+        guard heavyChatAlert else { return }
+        let d = UserDefaults.standard
+        var sent = (d.dictionary(forKey: "heavyNotified") as? [String: Double]) ?? [:]
+        let nowT = Date().timeIntervalSince1970
+        sent = sent.filter { nowT - $0.value < 86400 }
+        for h in heavyChats where Date().timeIntervalSince(h.lastActive) < 3600 && sent[h.id] == nil {
+            alerts.notify("“\(h.title)” is getting heavy",
+                          String(format: "Each reply now costs about %@ tokens, %.0f× what it did at the start. A fresh chat (with a short summary) would use about %d%% less per reply.",
+                                 Int(h.perReply).formatted(), h.growth, Int((h.saving * 100).rounded())))
+            sent[h.id] = nowT
+        }
+        d.set(sent, forKey: "heavyNotified")
     }
 
     private func checkStatus() async {

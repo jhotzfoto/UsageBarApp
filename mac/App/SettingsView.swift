@@ -106,6 +106,7 @@ struct SettingsView: View {
                         .disabled(!alerts.config.staleOn)
                 }
                 Toggle("Claude incidents (status.anthropic.com)", isOn: $alerts.config.outageOn)
+                Toggle("Heavy chat (replies grew to 150k+ tokens, 3× their start)", isOn: $model.heavyChatAlert)
                 Button("Restore defaults") { alerts.config = AlertConfig() }
             }
         }

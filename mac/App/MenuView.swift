@@ -77,11 +77,11 @@ struct MenuView: View {
                 let week = model.currentWeek(limit: model.topChats)
                 if model.chatSummary != nil || week != nil { Divider() }
                 if let c = model.chatSummary {
-                    Foldable(title: "Top chats this session (est.)", open: $sessionChatsOpen) { TopChats(summary: c) }
+                    Foldable(title: "Top chats this session (est.)", open: $sessionChatsOpen) { TopChats(summary: c, heavy: model.heavyIDs) }
                 }
                 if let w = week {
                     Foldable(title: "Top chats this week (est.)", open: $weekChatsOpen) {
-                        WeekTopChats(week: w, projects: model.chats?.projects ?? [:], topCount: model.topChats)
+                        WeekTopChats(week: w, projects: model.chats?.projects ?? [:], topCount: model.topChats, heavy: model.heavyIDs)
                     }
                 }
                 Divider()
@@ -216,6 +216,7 @@ struct Foldable<Content: View>: View {
 /// others and unattributed. The title lives on the `Foldable` around it.
 struct TopChats: View {
     let summary: UsageModel.ChatSummary
+    var heavy: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -226,7 +227,7 @@ struct TopChats: View {
                 .foregroundStyle(summary.drift ? UsageStyle.amber : .secondary)
             if summary.top.isEmpty { Text("No tracked activity yet").font(.caption).foregroundStyle(.secondary) }
             ForEach(summary.top) { t in
-                ChatLine(percent: t.percent, title: t.title, source: t.source, id: t.id, projects: summary.projects)
+                ChatLine(percent: t.percent, title: t.title, source: t.source, id: t.id, projects: summary.projects, heavy: heavy.contains(t.id))
             }
             if !summary.top.isEmpty {
                 Text(String(format: "Top %d total: %.1f%%", summary.top.count, summary.top.reduce(0) { $0 + $1.percent }))
@@ -248,6 +249,7 @@ struct WeekTopChats: View {
     let week: ChatWeeks.Week
     let projects: [String: String]
     let topCount: Int
+    var heavy: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -255,7 +257,7 @@ struct WeekTopChats: View {
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             if week.chats.isEmpty { Text("No tracked activity yet").font(.caption).foregroundStyle(.secondary) }
             ForEach(week.chats) { c in
-                ChatLine(percent: c.weekly, title: c.title, source: c.source, id: c.id, projects: projects)
+                ChatLine(percent: c.weekly, title: c.title, source: c.source, id: c.id, projects: projects, heavy: heavy.contains(c.id))
             }
             if !week.chats.isEmpty {
                 Text(String(format: "Top %d total: %.1f%%", week.chats.count, week.chats.reduce(0) { $0 + $1.weekly }))
@@ -279,11 +281,16 @@ struct ChatLine: View {
     let source: String
     let id: String
     let projects: [String: String]
+    var heavy = false
 
     var body: some View {
         Button(action: open) {
             HStack(spacing: 6) {
                 Text(String(format: "%5.1f%%", percent)).monospacedDigit().frame(width: 52, alignment: .trailing)
+                if heavy {
+                    Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(UsageStyle.amber)
+                        .help("Heavy chat: its replies now cost several times what they did at the start. A fresh chat would use much less.")
+                }
                 Text(title + (source == "code" ? " (code)" : "")).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
             }
