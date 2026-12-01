@@ -368,6 +368,31 @@ final class UsageCoreTests: XCTestCase {
         XCTAssertNil(Trends.dailyBudget(percent: 100, resetsAt: t0.addingTimeInterval(86400), now: t0))
     }
 
+    func testHeavyChatsAndProjects() {
+        let e = { (id: String, minAgo: Double, tok: Double) in
+            ChatTracking.Event(ts: self.t0.addingTimeInterval(-minAgo * 60), id: id, title: id.uppercased(), source: id == "c" ? "code" : "chat", tokens: tok)
+        }
+        let ev = [e("a", 50, 30_000), e("a", 40, 40_000), e("a", 30, 50_000), e("a", 20, 200_000), e("a", 10, 250_000), e("a", 5, 300_000),
+                  e("b", 10, 40_000), e("b", 5, 45_000),
+                  e("c", 30, 100_000), e("c", 20, 120_000), e("c", 10, 400_000), e("c", 5, 450_000),
+                  e("big", 20, 900_000), e("big", 15, 950_000), e("big", 10, 1_000_000), e("big", 5, 1_000_000),
+                  e("old", 3000, 50_000), e("old", 2990, 900_000), e("old", 2980, 900_000), e("old", 2970, 900_000)]
+        let h = ChatInsights.heavy(events: ev, now: t0)
+        XCTAssertEqual(h.map(\.id), ["c", "a"], "b is light; big was big from the start; old isn't active in the last day")
+        XCTAssertEqual(h[1].perReply, 250_000, accuracy: 1e-6, "latest 3 replies")
+        XCTAssertEqual(h[1].early, 40_000, accuracy: 1e-6, "first 3 replies")
+        XCTAssertEqual(h[1].saving, 0.84, accuracy: 1e-9)
+        XCTAssertEqual(h[0].growth, 425.0 / 110.0, accuracy: 1e-9)
+        XCTAssertEqual(ChatInsights.project(id: "c", source: "code", codeFolders: ["c": "/Users/x/Proj"], chatProjects: [:]), "Proj")
+        XCTAssertEqual(ChatInsights.project(id: "a", source: "chat", codeFolders: [:], chatProjects: ["a": "Clients"]), "Clients")
+        XCTAssertEqual(ChatInsights.project(id: "b", source: "chat", codeFolders: [:], chatProjects: ["b": ""]), "No project")
+
+        var st = ChatTracking.Store()
+        let out = #"{"ok":true,"org":"o","items":[{"uuid":"p1","title":"T","updated_at":"\#(iso(t0))","platform":"","project":"Clients"}],"details":{}}"#
+        ChatTracking.apply(pageOutput: out, to: &st, now: t0)
+        XCTAssertEqual(st.chats["p1"]?.project, "Clients")
+    }
+
     func testCodeTranscriptsDedupeAndIncremental() throws {
         let proj = tmp.appendingPathComponent("projects/-Users-x-Proj")
         try FileManager.default.createDirectory(at: proj, withIntermediateDirectories: true)
