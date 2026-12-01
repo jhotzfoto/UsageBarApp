@@ -11,6 +11,7 @@
 - 2026-12-01 (later): 0.12.1 installed: one-time rebuild of the 4 past weeks since Nov 1 (readings copy in `~/Library/Application Support/UsageBarApp/backfill/`, claude.ai chats re-read a few per pass, then weeks saved as "rebuilt"). 34 tests pass; page script checked in Node with a fake claude.ai.
 - 2026-12-01 (later): 0.12.2 installed: every History card folds (folded by default, like the dropdown lists); summary tiles stay. Checked with `--render-history` on real data.
 - 2026-12-01 (later): 0.12.3 installed: Days list shows this weekly-limit week; earlier days under an "Earlier days" fold. Render-checked.
-- Next: confirm the backfill finished (`backfill/state.json` has `done`) and the 4 past weeks show under ‹; glance at the dropdown and History card. Optionally glance that the History widget keeps refreshing on its own, and that git stays clean after the next few commits.
+- 2026-12-01 (later): 0.12.4 installed: rebuild reads claude.ai chats back to back (~75 a minute). Backfill finished 16:52 ET: 4 past weeks saved (Nov 1–8, 8–15, 15–22, 22–29), 0 chats skipped; 90–95% of each week's weekly % matched to chats.
+- Next: glance at History (folded cards, ‹ through the 4 rebuilt weeks, Days list) and the dropdown. Josh pushes the local commits.
 - 2026-11-26: research report on 5-hour vs weekly limits in `docs/reports/` (read v2). Pushes of anything with usage data are blocked for Claude; Josh pushes them.
 - Latest handoff: handoffs/handoff_2026-11-26_usagebarapp-iphone-history-widget_2.md. The 0.11.1 one still holds the app rules and how to build.

@@ -2,6 +2,12 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.12.4 — 2026-12-01 (faster rebuild of past weeks)
+**Changed**
+- **The one-time rebuild of past weeks reads claude.ai chats much faster.** Instead of 20 chats every
+  5 minutes, each pass now reads batches of 8 back to back (half a second apart) for up to 4 minutes,
+  saving progress after each batch. It still stops for that pass at the first error from claude.ai.
+
 ## 0.12.3 — 2026-12-01 (Days list: this week first)
 **Changed**
 - **The Days card's day-by-day list (the hour-by-hour coloured squares) now shows only the current
