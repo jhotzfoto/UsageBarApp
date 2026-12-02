@@ -30,3 +30,11 @@ mkdir -p "$HOME/Applications"
 rsync -a --delete "$APP/" "$HOME/Applications/UsageBarApp.app/"
 open "$HOME/Applications/UsageBarApp.app"
 echo "Installed ~/Applications/UsageBarApp.app"
+# Keep a ready-built copy in the project folder (iCloud Drive) for Macs without Xcode:
+# scripts/install-prebuilt.sh installs it there, and their Update button uses it.
+DIST="$ROOT/dist"
+mkdir -p "$DIST"
+VER="$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")"
+ditto -c -k --keepParent "$APP" "$DIST/UsageBarApp.zip.tmp" && mv -f "$DIST/UsageBarApp.zip.tmp" "$DIST/UsageBarApp.zip"
+echo "$VER" > "$DIST/version.txt"
+echo "Saved the ready-built $VER for your other Macs (dist/)"

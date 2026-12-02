@@ -2,6 +2,18 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.14.3 — 2026-12-01 (install on Macs without Xcode)
+**Added**
+- **Ready-built copy for your other Macs.** Each `install-mac.sh` run now also saves the built app to
+  `dist/` in the project folder in iCloud Drive (`UsageBarApp.zip` + `version.txt`; kept out of git).
+- **`scripts/install-prebuilt.sh`** installs that copy on a Mac without Xcode: checks its signature,
+  replaces the app in place, clears the "downloaded" flag and opens it.
+- **`scripts/update-mac.sh`** (what the Update button runs) builds from source when the Mac has Xcode
+  and xcodegen, and installs the ready-built copy otherwise. On a Mac without Xcode the update check
+  compares with the ready-built version.
+- Tested on this Mac: the ready-built install replaced the app, passed its signature check and reopened.
+  Not yet tried on another Mac.
+
 ## 0.14.2 — 2026-12-01 (update button)
 **Added**
 - **Update button.** The app compares its version with the latest code in the project folder in iCloud

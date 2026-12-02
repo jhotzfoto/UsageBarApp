@@ -10,7 +10,13 @@ final class Updater: ObservableObject {
     static let shared = Updater()
     static let root = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/01_ClaudeCoWork/Workspace/03_Projects/UsageBarApp")
-    static var installer: URL { root.appendingPathComponent("scripts/install-mac.sh") }
+    static var installer: URL { root.appendingPathComponent("scripts/update-mac.sh") }
+    /// This Mac can build from source (Xcode and xcodegen); otherwise updates use the ready-built copy.
+    static var canBuild: Bool {
+        let fm = FileManager.default
+        return fm.fileExists(atPath: "/Applications/Xcode.app")
+            && (fm.fileExists(atPath: "/opt/homebrew/bin/xcodegen") || fm.fileExists(atPath: "/usr/local/bin/xcodegen"))
+    }
 
     @Published private(set) var latest: String?
     @Published private(set) var checkedAt: Date?
@@ -27,8 +33,13 @@ final class Updater: ObservableObject {
 
     func check() {
         let yml = Self.root.appendingPathComponent("mac/project.yml")
+        let built = Self.root.appendingPathComponent("dist/version.txt")
+        let canBuild = Self.canBuild
         Task.detached(priority: .utility) {
-            let v = (try? String(contentsOf: yml, encoding: .utf8)).flatMap(AppUpdate.version(inProjectYML:))
+            // A Mac that builds compares with the source; one without Xcode with the ready-built copy.
+            let v = canBuild
+                ? (try? String(contentsOf: yml, encoding: .utf8)).flatMap(AppUpdate.version(inProjectYML:))
+                : (try? String(contentsOf: built, encoding: .utf8)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
             await MainActor.run {
                 self.latest = v
                 self.checkedAt = Date()
@@ -71,7 +82,9 @@ struct UpdateRow: View {
                     .disabled(!updater.canInstall)
             }
             Text(updater.canInstall
-                 ? "Opens Terminal and builds the latest code from the project folder in iCloud Drive (needs Xcode on this Mac). The app quits and reopens; your settings and history stay."
+                 ? (Updater.canBuild
+                    ? "Opens Terminal and builds the latest code from the project folder in iCloud Drive. The app quits and reopens; your settings and history stay."
+                    : "Opens Terminal and installs the ready-built copy from the project folder in iCloud Drive (no Xcode needed). The app quits and reopens; your settings and history stay.")
                  : "The project folder isn't on this Mac yet (iCloud Drive › 01_ClaudeCoWork › Workspace › 03_Projects › UsageBarApp).")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
