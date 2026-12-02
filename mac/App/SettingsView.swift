@@ -52,6 +52,9 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            Section("App updates") {
+                UpdateRow()
+            }
             Section("iPhone") {
                 Text(model.iphoneCopyAt.map { "iPhone copy last written \($0.formatted(date: .omitted, time: .shortened))" }
                      ?? (FileManager.default.fileExists(atPath: UsageModel.iphoneMirror.path)

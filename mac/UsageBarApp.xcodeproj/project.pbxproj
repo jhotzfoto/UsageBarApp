@@ -15,6 +15,7 @@
 		3F72F7EEF656CC65EB4EA5BD /* UsageWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 10FF1727EC38D9D3E4A2F623 /* UsageWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		40FEEBC0826A0CC99803C98D /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91B5DD6FC0C8FE5A4E4DC811 /* AboutView.swift */; };
 		7B17B36FEC8EA857BA2D78AC /* ChatTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 240250597AEA68D3C327BEBC /* ChatTracker.swift */; };
+		8CE66E2CFB65F9173CA008F9 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CA76F227ED768BD52DAD912 /* Updater.swift */; };
 		9785CB0D9E444A88F8B3ABD2 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C67E6111ED2781B67B7AD7 /* HistoryView.swift */; };
 		9C0DE3F749E86F79570C7227 /* UsageCore in Frameworks */ = {isa = PBXBuildFile; productRef = 0627E005296F150AE1AF8D01 /* UsageCore */; };
 		9C30BD1ED8F473B726302B7F /* HistoryLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 992CF3658AE9A288F1878D95 /* HistoryLayout.swift */; };
@@ -63,6 +64,7 @@
 		91B5DD6FC0C8FE5A4E4DC811 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		992CF3658AE9A288F1878D95 /* HistoryLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryLayout.swift; sourceTree = "<group>"; };
 		99FFC2D2D3DEF7FC2ED96858 /* AlertManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertManager.swift; sourceTree = "<group>"; };
+		9CA76F227ED768BD52DAD912 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		A51F725AB8C51ED144FFC86D /* UsageBarApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UsageBarApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A5578C508EF036308A6FEB23 /* UsageWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageWidget.swift; sourceTree = "<group>"; };
 		A9C99E520FCB96AE1D401747 /* TrendsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrendsViews.swift; sourceTree = "<group>"; };
@@ -146,6 +148,7 @@
 				F9CFB7BA6769757329F4AC7C /* MenuView.swift */,
 				6D614197B5C5D0565EACC5AE /* SettingsView.swift */,
 				A9C99E520FCB96AE1D401747 /* TrendsViews.swift */,
+				9CA76F227ED768BD52DAD912 /* Updater.swift */,
 				BE86C7C5A9F35B8AA3861A47 /* UsageBarApp.entitlements */,
 				D9A5EE8999E03A0CB07905F5 /* UsageBarApp.swift */,
 				728B2997C8C2F51D4F4E3B26 /* UsageClient.swift */,
@@ -162,7 +165,7 @@
 			name = Packages;
 			sourceTree = "<group>";
 		};
-		"TEMP_7D9E50F6-1FFB-4424-B9FE-7589027B5F7E" /* .claude */ = {
+		"TEMP_BC50D127-3052-4714-8F58-058C32705E65" /* .claude */ = {
 			isa = PBXGroup;
 			children = (
 			);
@@ -288,6 +291,7 @@
 				0DC12FA6D6612BA04EED0390 /* MenuView.swift in Sources */,
 				FA82C191B6676AADDD9F34B3 /* SettingsView.swift in Sources */,
 				DD89614ACE3735D97B4D8204 /* TrendsViews.swift in Sources */,
+				8CE66E2CFB65F9173CA008F9 /* Updater.swift in Sources */,
 				DBCF8FC1FD197C8C26A41DF5 /* UsageBarApp.swift in Sources */,
 				0FC7ACB22E976DDE18868631 /* UsageClient.swift in Sources */,
 				E80B9B1C1E5D27D46B1EFEA8 /* UsageModel.swift in Sources */,
@@ -357,7 +361,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 25;
+				CURRENT_PROJECT_VERSION = 26;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = KFT88Q5XQ9;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -373,7 +377,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.14.1;
+				MARKETING_VERSION = 0.14.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -437,7 +441,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 25;
+				CURRENT_PROJECT_VERSION = 26;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = KFT88Q5XQ9;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -459,7 +463,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.14.1;
+				MARKETING_VERSION = 0.14.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

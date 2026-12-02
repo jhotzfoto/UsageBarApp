@@ -2,6 +2,16 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.14.2 — 2026-12-01 (update button)
+**Added**
+- **Update button.** The app compares its version with the latest code in the project folder in iCloud
+  Drive (`mac/project.yml`, checked at launch and every 30 minutes). When a newer one is there:
+  - the dropdown shows "Update available: x.y.z" with an **Update** button;
+  - About and Settings > General > App updates show it too, with **Check** and **Update now**
+    (or **Reinstall** when already up to date).
+- Update opens Terminal and runs `scripts/install-mac.sh` (it needs Xcode on that Mac), which builds,
+  installs and reopens the app; settings and history stay. The window says whether it finished.
+
 ## 0.14.1 — 2026-12-01 (5-hour sessions: 1D to All)
 **Added**
 - **Time span buttons on the 5-hour sessions card, like a stock chart:** 1D · 2D · 3D · 1W · 2W · 1M ·
