@@ -8,3 +8,5 @@ build/
 
 # usage data shared by the helper on other Macs (never pushed)
 sync/
+# ready-built app for Macs without Xcode (made by install-mac.sh)
+dist/
