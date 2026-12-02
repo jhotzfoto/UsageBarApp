@@ -9,7 +9,9 @@ xcodegen generate >/dev/null
 APP="$DD/Build/Products/Release/UsageBarApp.app"
 rm -rf "$APP"   # so a failed build can never install the previous one
 set +e
-xcodebuild -project UsageBarApp.xcodeproj -scheme UsageBarApp -configuration Release -derivedDataPath "$DD" build \
+# Both chip types (Apple silicon and Intel), so the same app runs on every Mac.
+xcodebuild -project UsageBarApp.xcodeproj -scheme UsageBarApp -configuration Release -derivedDataPath "$DD" \
+  -destination "generic/platform=macOS" ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build \
   | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
 BUILD_STATUS=${pipestatus[1]}
 set -e
