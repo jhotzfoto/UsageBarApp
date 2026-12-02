@@ -722,4 +722,23 @@ final class UsageCoreTests: XCTestCase {
         XCTAssertEqual(LoginRenewal.candidatePaths(home: "/Users/x").first, "/opt/homebrew/bin/claude")
         XCTAssertTrue(LoginRenewal.candidatePaths(home: "/Users/x").contains("/Users/x/.local/bin/claude"))
     }
+
+    func testSingleCopyKeepsTheExpectedLocation() {
+        let home = "/Users/x", user = "/Users/x/Applications/UsageBarApp.app", sys = "/Applications/UsageBarApp.app"
+        // Josh's Macs: ~/Applications wins, whichever started first.
+        XCTAssertTrue(SingleCopy.keepRunningCopy(running: user, launching: sys, home: home, projectMac: true))
+        XCTAssertFalse(SingleCopy.keepRunningCopy(running: sys, launching: user, home: home, projectMac: true))
+        // A friend's Mac: /Applications wins.
+        XCTAssertTrue(SingleCopy.keepRunningCopy(running: sys, launching: user, home: home, projectMac: false))
+        XCTAssertFalse(SingleCopy.keepRunningCopy(running: user, launching: sys, home: home, projectMac: false))
+        // Neither in the expected place (say Downloads): keep the one already running.
+        XCTAssertTrue(SingleCopy.keepRunningCopy(running: "/Users/x/Downloads/UsageBarApp.app",
+                                                 launching: "/Users/x/Desktop/UsageBarApp.app", home: home, projectMac: true))
+        // Same app reopened by the install scripts is not another copy (trailing slash too).
+        XCTAssertFalse(SingleCopy.isOtherCopy(user + "/", mine: user))
+        XCTAssertTrue(SingleCopy.isOtherCopy(sys, mine: user))
+        XCTAssertEqual(SingleCopy.display(user, home: home), "~/Applications/UsageBarApp.app")
+        XCTAssertEqual(SingleCopy.display(sys, home: home), "/Applications/UsageBarApp.app")
+        XCTAssertEqual(SingleCopy.expectedFolder(home: home, projectMac: true), "/Users/x/Applications")
+    }
 }

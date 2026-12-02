@@ -5,6 +5,7 @@ import UsageCore
 
 @main
 struct UsageBarAppMain: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate   // one copy at a time
     @StateObject private var model = UsageModel()
 
     init() {
