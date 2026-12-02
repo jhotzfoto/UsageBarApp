@@ -13,6 +13,10 @@ All changes to UsageBarApp, newest first, release-note style. Every change gets 
   compares with the ready-built version.
 - Tested on this Mac: the ready-built install replaced the app, passed its signature check and reopened.
   Not yet tried on another Mac.
+**Fixed**
+- **The app now runs on Intel Macs too.** It was built for Apple silicon only, so the iMac said "incorrect
+  executable format". `install-mac.sh` now builds for both (arm64 + x86_64); the app, its widget and the
+  ready-built copy in `dist/` are all universal.
 
 ## 0.14.2 — 2026-12-01 (update button)
 **Added**
