@@ -413,6 +413,18 @@ final class UsageCoreTests: XCTestCase {
         XCTAssertEqual(ev.first { $0.id == "r1" }?.model, "claude-opus-5-5")
     }
 
+    func testAppUpdateVersionAndCompare() {
+        XCTAssertEqual(AppUpdate.version(inProjectYML: "settings:\n  base:\n    MARKETING_VERSION: \"0.14.2\"\n    CURRENT_PROJECT_VERSION: \"26\""), "0.14.2")
+        XCTAssertNil(AppUpdate.version(inProjectYML: "name: x"))
+        XCTAssertTrue(AppUpdate.isNewer("0.14.10", than: "0.14.9"))
+        XCTAssertTrue(AppUpdate.isNewer("0.15", than: "0.14.9"))
+        XCTAssertFalse(AppUpdate.isNewer("0.14.1", than: "0.14.1"))
+        XCTAssertFalse(AppUpdate.isNewer("0.13.9", than: "0.14"))
+        let sh = AppUpdate.commandScript(installer: "/Users/x/Mobile Documents/a'b/install-mac.sh")
+        XCTAssertTrue(sh.hasPrefix("#!/bin/zsh"))
+        XCTAssertTrue(sh.contains("zsh '/Users/x/Mobile Documents/a'\\''b/install-mac.sh'"), "path quoted for the shell")
+    }
+
     func testCodeTranscriptsDedupeAndIncremental() throws {
         let proj = tmp.appendingPathComponent("projects/-Users-x-Proj")
         try FileManager.default.createDirectory(at: proj, withIntermediateDirectories: true)

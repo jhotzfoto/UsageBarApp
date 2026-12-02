@@ -8,6 +8,7 @@ struct MenuView: View {
     @EnvironmentObject var model: UsageModel
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
+    @ObservedObject private var updater = Updater.shared
     @State private var showHistory = false
     @State private var sessionChatsOpen = false   // both chat lists start folded, so the menu opens clean
     @State private var weekChatsOpen = false
@@ -99,6 +100,16 @@ struct MenuView: View {
             }
 
             Divider()
+            if updater.updateAvailable, let v = updater.latest {
+                HStack {
+                    Label("Update available: \(v)", systemImage: "arrow.down.circle.fill")
+                        .font(.callout).foregroundStyle(Color.accentColor)
+                    Spacer()
+                    Button("Update") { updater.runUpdate() }.disabled(!updater.canInstall)
+                        .help("Opens Terminal and installs \(v) from the project folder in iCloud Drive")
+                }
+                Divider()
+            }
             HStack {
                 if let s = model.snapshot, s.fetchedAt != .distantPast {
                     Text("Updated \(s.fetchedAt.formatted(date: .omitted, time: .shortened))")

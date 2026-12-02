@@ -37,6 +37,7 @@ struct AboutView: View {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("UsageBarApp").font(.title.bold())
             Text("Version \(Self.version) (\(Self.build))").foregroundStyle(.secondary)
+            UpdateRow().frame(maxWidth: 460).padding(.top, 4)
             Text("Live Claude usage in your menu bar, on your desktop and on your iPhone: session and weekly limits, extra usage, pace, history and estimated usage per chat.")
                 .multilineTextAlignment(.center).frame(maxWidth: 420).padding(.top, 4)
             Text("An independent personal project. Not made by, endorsed by or affiliated with Anthropic. Claude is a trademark of Anthropic, PBC.")
