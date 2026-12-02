@@ -2,6 +2,17 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## Faster updates — 2026-12-01 (scripts only, no new app version)
+**Changed**
+- **The Update button only builds when it has to.** `update-mac.sh` now:
+  1. installs the ready-built copy (seconds) when it's already the latest version;
+  2. otherwise, on a Mac with Xcode, builds for that Mac's chip only (about twice as fast) and doesn't
+     replace the shared copy (a one-chip build wouldn't run on the other kind of Mac);
+  3. otherwise installs the newest ready-built copy.
+- `install-mac.sh` takes `NATIVE_ONLY=1` for that one-chip build; without it (builds on the main Mac) it
+  still builds for both chips and saves the shared copy.
+- Checked with a dry run of both choices. The MacBook Air is on 0.14.3 (built there before this change).
+
 ## 0.14.3 — 2026-12-01 (install on Macs without Xcode)
 **Added**
 - **Ready-built copy for your other Macs.** Each `install-mac.sh` run now also saves the built app to

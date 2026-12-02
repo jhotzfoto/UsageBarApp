@@ -165,7 +165,7 @@
 			name = Packages;
 			sourceTree = "<group>";
 		};
-		"TEMP_D19B16BE-33B2-4E0A-9991-0EFA0FC14AC6" /* .claude */ = {
+		"TEMP_536C65FC-7762-4898-84CC-7C6281BB4568" /* .claude */ = {
 			isa = PBXGroup;
 			children = (
 			);
