@@ -3,14 +3,19 @@ import Foundation
 import SwiftUI
 import UsageCore
 
-/// Checks the project folder in iCloud Drive for a newer version (every 30 minutes) and runs the
-/// installer in Terminal. Every Mac builds the same code, so "latest" is what mac/project.yml says there.
+/// Checks for a newer version every 30 minutes.
+/// - Josh's Macs (the project folder is in iCloud Drive): "latest" is what mac/project.yml says there, and
+///   Update runs the installer in Terminal.
+/// - Anyone else's Mac (installed from the .dmg): "latest" is the newest GitHub Release, and Update opens
+///   its download page.
 @MainActor
 final class Updater: ObservableObject {
     static let shared = Updater()
     static let root = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/01_ClaudeCoWork/Workspace/03_Projects/UsageBarApp")
     static var installer: URL { root.appendingPathComponent("scripts/update-mac.sh") }
+    /// One of Josh's Macs: the project folder is here. Otherwise updates come from GitHub Releases.
+    static var isProjectMac: Bool { FileManager.default.fileExists(atPath: root.path) }
     /// This Mac can build from source (Xcode and xcodegen); otherwise updates use the ready-built copy.
     static var canBuild: Bool {
         let fm = FileManager.default
@@ -24,7 +29,7 @@ final class Updater: ObservableObject {
 
     var installed: String { AboutView.version }
     var updateAvailable: Bool { latest.map { AppUpdate.isNewer($0, than: installed) } ?? false }
-    var canInstall: Bool { FileManager.default.fileExists(atPath: Self.installer.path) }
+    var canInstall: Bool { !Self.isProjectMac || FileManager.default.fileExists(atPath: Self.installer.path) }
 
     private init() {
         check()
@@ -32,6 +37,7 @@ final class Updater: ObservableObject {
     }
 
     func check() {
+        guard Self.isProjectMac else { return checkGitHub() }
         let yml = Self.root.appendingPathComponent("mac/project.yml")
         let built = Self.root.appendingPathComponent("dist/version.txt")
         let canBuild = Self.canBuild
@@ -47,9 +53,28 @@ final class Updater: ObservableObject {
         }
     }
 
+    /// The newest GitHub Release (one small request every 30 minutes; GitHub allows 60 an hour).
+    private func checkGitHub() {
+        var req = URLRequest(url: AppUpdate.latestReleaseAPI, timeoutInterval: 20)
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        req.setValue("UsageBarApp/\(installed)", forHTTPHeaderField: "User-Agent")
+        Task.detached(priority: .utility) {
+            let data = try? await URLSession.shared.data(for: req).0
+            let v = data.flatMap(AppUpdate.version(inReleaseJSON:))
+            await MainActor.run {
+                if v != nil { self.latest = v }   // keep the last answer if GitHub can't be reached
+                self.checkedAt = Date()
+            }
+        }
+    }
+
     /// Writes a small Terminal script next to the app's data and opens it: Terminal builds and installs
     /// the latest version, which quits and reopens this app.
     func runUpdate() {
+        guard Self.isProjectMac else {
+            NSWorkspace.shared.open(AppUpdate.downloadPage)
+            return
+        }
         let url = UsageModel.dataDir.appendingPathComponent("Update UsageBarApp.command")
         do {
             try FileManager.default.createDirectory(at: UsageModel.dataDir, withIntermediateDirectories: true)
@@ -78,10 +103,12 @@ struct UpdateRow: View {
                 }
                 Spacer()
                 Button("Check") { updater.check() }
-                Button(updater.updateAvailable ? "Update now" : "Reinstall") { updater.runUpdate() }
+                Button(updater.updateAvailable ? "Update now" : (Updater.isProjectMac ? "Reinstall" : "Download page")) { updater.runUpdate() }
                     .disabled(!updater.canInstall)
             }
-            Text(updater.canInstall
+            Text(!Updater.isProjectMac
+                 ? "Update opens the download page on GitHub. Open the new .dmg and drag UsageBarApp onto Applications, then choose Replace. Your settings and history stay."
+                 : updater.canInstall
                  ? (Updater.canBuild
                     ? "Opens Terminal and builds the latest code from the project folder in iCloud Drive. The app quits and reopens; your settings and history stay."
                     : "Opens Terminal and installs the ready-built copy from the project folder in iCloud Drive (no Xcode needed). The app quits and reopens; your settings and history stay.")

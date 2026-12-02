@@ -1,7 +1,7 @@
 # UsageBarApp
 
 ## Current state / Next step
-- 0.14.3 on all three Macs (this M1 Mac builds; MacBook Air builds natively; Intel iMac installs the ready-built universal copy from `dist/`). Update button in the dropdown/About/Settings runs `scripts/update-mac.sh`. 38 tests pass. Everything pushed (3d9f79c).
-- 0.12–0.14 added: top chats per weekly limit + 4 rebuilt past weeks (Nov 1–29), History tabs with drag-to-reorder and folded summaries, pace forecast, week vs last week, heatmap, chat search/projects/heavy-chat warnings, 5-hour sessions 1D–All, and the other-Mac helper (`helper/`, shares Claude Code activity via `sync/macs/`).
-- Next: nothing required. Optional: glance at History on screen (Claude only checked renders), and after Sun Dec 6 4 AM ET confirm the week is saved under ‹.
+- 0.15.0 on this M1 Mac (Air and iMac still 0.14.3: click Update). New: one-click `.dmg` for friends (`scripts/make-installer.sh` → `dist/UsageBarApp-<ver>.dmg`), shared via GitHub Releases (repo is PUBLIC) and iCloud. On a Mac without the project folder, Update checks GitHub Releases and opens the download page. 38 tests pass.
+- 0.12–0.14 added weekly top chats, History tabs/reorder/summaries, pace forecast, heatmap, chat search, 5-hour spans, and the other-Mac helper (`helper/`, via `sync/macs/`).
+- Next: publish the GitHub Release v0.15.0 with the .dmg; friend installs it on Tahoe (Open Anyway once) and reports back. After Sun Dec 6 4 AM ET, confirm the week is saved under ‹.
 - Older history (login renewal, iPhone widgets, git `.nosync`): see CHANGELOG and handoffs/. Latest handoff: handoffs/handoff_2026-12-01_usagebarapp-weekly-top-chats-multi-mac.md.
