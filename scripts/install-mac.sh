@@ -9,9 +9,11 @@ xcodegen generate >/dev/null
 APP="$DD/Build/Products/Release/UsageBarApp.app"
 rm -rf "$APP"   # so a failed build can never install the previous one
 set +e
-# Both chip types (Apple silicon and Intel), so the same app runs on every Mac.
+# Both chip types (Apple silicon and Intel), so the same app runs on every Mac and can be shared.
+# NATIVE_ONLY=1 (used by update-mac.sh on your other Macs) builds just this Mac's chip: about twice as fast.
+if [ "${NATIVE_ONLY:-0}" = "1" ]; then ARCH_LIST="$(uname -m)"; else ARCH_LIST="arm64 x86_64"; fi
 xcodebuild -project UsageBarApp.xcodeproj -scheme UsageBarApp -configuration Release -derivedDataPath "$DD" \
-  -destination "generic/platform=macOS" ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build \
+  -destination "generic/platform=macOS" ARCHS="$ARCH_LIST" ONLY_ACTIVE_ARCH=NO build \
   | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
 BUILD_STATUS=${pipestatus[1]}
 set -e
@@ -32,8 +34,10 @@ mkdir -p "$HOME/Applications"
 rsync -a --delete "$APP/" "$HOME/Applications/UsageBarApp.app/"
 open "$HOME/Applications/UsageBarApp.app"
 echo "Installed ~/Applications/UsageBarApp.app"
-# Keep a ready-built copy in the project folder (iCloud Drive) for Macs without Xcode:
+# Keep a ready-built copy in the project folder (iCloud Drive) for your other Macs:
 # scripts/install-prebuilt.sh installs it there, and their Update button uses it.
+# A one-chip build (NATIVE_ONLY) isn't shared: it wouldn't run on the other kind of Mac.
+if [ "${NATIVE_ONLY:-0}" = "1" ]; then exit 0; fi
 DIST="$ROOT/dist"
 mkdir -p "$DIST"
 VER="$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")"
