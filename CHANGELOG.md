@@ -2,6 +2,23 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.15.1 — 2026-12-02 (only one copy runs at a time)
+**Added**
+- **Two-copies guard.** If a second copy of the app is opened from somewhere else (say a .dmg copy
+  dragged into Macintosh HD > Applications while yours runs from your user Applications folder), it
+  says so and keeps one: the copy in the usual place (your user Applications folder on your Macs,
+  Applications on anyone else's). You can pick the other one instead. History isn't affected: it lives
+  in ~/Library/Application Support/UsageBarApp, and every copy uses the same files.
+- The install scripts (same place, same app) never trigger it.
+
+**Changed**
+- `.build/` (the test build cache) is no longer tracked by git.
+
+**Checked:** 39 tests pass; built universal and installed here (0.15.1 running from ~/Applications);
+opened a second copy from a temp folder and the warning showed with the right wording, then closed it.
+**Not checked:** clicking the warning's buttons (checked by reading the code only); copies older than
+0.15.1 don't have the guard.
+
 ## 0.15.0 — 2026-12-02 (one-click installer for other people's Macs)
 **Added**
 - **A .dmg installer.** `scripts/make-installer.sh` packs the ready-built universal app (Apple silicon +
