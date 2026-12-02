@@ -33,6 +33,8 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Stepper("Top chats shown: \(model.topChats)", value: $model.topChats, in: 1...25)
             }
+            // Only on Josh's Macs: the helper shares through the project folder in his iCloud Drive.
+            if Updater.isProjectMac || !(model.chats?.otherMacs ?? []).isEmpty {
             Section("Other Macs") {
                 let macs = model.chats?.otherMacs ?? []
                 if macs.isEmpty {
@@ -51,6 +53,7 @@ struct SettingsView: View {
                     Text("Shared through iCloud Drive every 10 minutes while that Mac is awake. Amber: no update for over an hour.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
+            }
             }
             Section("App updates") {
                 UpdateRow()

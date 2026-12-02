@@ -14,6 +14,19 @@ public enum AppUpdate {
         return nil
     }
 
+    /// On a Mac without the project folder (a friend's), updates come from GitHub Releases instead.
+    public static let latestReleaseAPI = URL(string: "https://api.github.com/repos/jhotzfoto/UsageBarApp/releases/latest")!
+    public static let downloadPage = URL(string: "https://github.com/jhotzfoto/UsageBarApp/releases/latest")!
+
+    /// The version in GitHub's latest-release JSON: `"tag_name": "v0.15.0"` -> "0.15.0".
+    public static func version(inReleaseJSON data: Data) -> String? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = obj["tag_name"] as? String else { return nil }
+        let v = tag.trimmingCharacters(in: .whitespaces)
+        let n = v.hasPrefix("v") || v.hasPrefix("V") ? String(v.dropFirst()) : v
+        return n.first?.isNumber == true ? n : nil
+    }
+
     /// Compares dotted version numbers ("0.14.10" is newer than "0.14.9").
     public static func isNewer(_ a: String, than b: String) -> Bool {
         let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }

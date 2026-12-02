@@ -2,7 +2,24 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
-## Faster updates — 2026-12-01 (scripts only, no new app version)
+## 0.15.0 — 2026-12-02 (one-click installer for other people's Macs)
+**Added**
+- **A .dmg installer.** `scripts/make-installer.sh` packs the ready-built universal app (Apple silicon +
+  Intel) into `dist/UsageBarApp-<version>.dmg` with an Applications shortcut and a "Read me first" note:
+  how to drag it in, the one-time Open Anyway step on macOS 15 and Tahoe, and what it needs.
+- **Updates on a friend's Mac.** When the project folder in iCloud Drive isn't there, the app checks
+  GitHub Releases every 30 minutes instead, and Update opens the download page. Your own Macs work as
+  before (Terminal installer from iCloud Drive).
+- README: "Install on any Mac".
+
+**Changed**
+- Settings > Other Macs only shows on your own Macs (it shares through your iCloud Drive).
+
+**Checked:** 38 tests pass; built and installed here (0.15.0 running); the .dmg opens, holds a
+universal, correctly signed app and the note. **Not checked:** the friend's-Mac path on a real other
+Mac (GitHub check, download page, Open Anyway on Tahoe).
+
+ — 2026-12-01 (scripts only, no new app version)
 **Changed**
 - **The Update button only builds when it has to.** `update-mac.sh` now:
   1. installs the ready-built copy (seconds) when it's already the latest version;

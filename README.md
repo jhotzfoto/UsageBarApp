@@ -1,6 +1,21 @@
 # UsageBarApp
 
 Native Mac menu bar app + Mac widgets + iPhone (Scriptable) widgets for live Claude usage.
+
+## Install on any Mac (no Xcode needed)
+1. Download the latest `UsageBarApp-x.y.z.dmg` from
+   [Releases](https://github.com/jhotzfoto/UsageBarApp/releases/latest).
+2. Open it and drag **UsageBarApp** onto **Applications**. Open it from Applications.
+3. macOS blocks it the first time (it's a free personal app, not notarized by Apple). Click **Done**,
+   then System Settings > Privacy & Security > **Open Anyway**, and enter your password. Only once.
+
+Needs macOS 15 or newer and Claude Code installed and signed in. It sits in the menu bar, not the Dock.
+Updates: when the menu shows "Update available", Update opens the download page; drag the new copy
+into Applications and choose Replace.
+
+**Making a new installer (Josh):** `zsh scripts/install-mac.sh` (universal build), then
+`zsh scripts/make-installer.sh`, which writes `dist/UsageBarApp-<version>.dmg`. Attach it to a GitHub
+Release tagged `v<version>`; friends' copies find it there.
 Personal, $0, built alongside UsageBar (`../UsageBar`), which stays as it is. See `PLAN.md`.
 
 **Status (0.2.0, 2026-11-05)**

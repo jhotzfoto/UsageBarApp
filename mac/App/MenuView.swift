@@ -106,7 +106,8 @@ struct MenuView: View {
                         .font(.callout).foregroundStyle(Color.accentColor)
                     Spacer()
                     Button("Update") { updater.runUpdate() }.disabled(!updater.canInstall)
-                        .help("Opens Terminal and installs \(v) from the project folder in iCloud Drive")
+                        .help(Updater.isProjectMac ? "Opens Terminal and installs \(v) from the project folder in iCloud Drive"
+                                                       : "Opens the download page for \(v) on GitHub")
                 }
                 Divider()
             }
