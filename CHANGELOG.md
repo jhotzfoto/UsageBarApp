@@ -2,6 +2,15 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.15.2 — 2026-12-04 (Sign in works on a brand new Mac)
+**Fixed**
+- **Sign in did nothing on a Mac without Claude Code.** UsageBarApp reads your usage through Claude
+  Code's sign-in, and on a new Mac (or a friend's) Claude Code often isn't installed yet. The button
+  quietly gave up. Now the menu says Claude Code isn't installed and the button reads **Install Claude
+  Code and sign in**: it opens Terminal, runs Claude Code's official installer, then opens your browser
+  to sign in. If the install fails, it stops and says so. With Claude Code already there, Sign in works
+  as before.
+
 ## 0.15.1 — 2026-12-02 (only one copy runs at a time)
 **Added**
 - **Two-copies guard.** If a second copy of the app is opened from somewhere else (say a .dmg copy

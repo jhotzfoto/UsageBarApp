@@ -23,7 +23,10 @@ enum UsageClient {
             case .rateLimited: return "Rate limited by usage endpoint"
             case .expired: return "Claude Code login expired; renewing it automatically."
             case .refused(let c): return "Login refused (HTTP \(c)); renewing it automatically."
-            case .signInNeeded: return "Claude Code was signed out. Click Sign in below (one time)."
+            case .signInNeeded:
+                return UsageClient.claudePath == nil
+                    ? "Claude Code isn't installed on this Mac. UsageBarApp reads your usage through Claude Code's sign-in. Click below to install it and sign in (one time)."
+                    : "Claude Code was signed out. Click Sign in below (one time)."
             }
         }
         /// The login itself is the problem (as opposed to the network or the endpoint).
@@ -73,11 +76,11 @@ enum UsageClient {
         return try readLogin().expiresAt
     }
 
-    /// Opens Terminal on `claude auth login` (only needed if Claude Code was fully signed out).
+    /// Opens Terminal on `claude auth login` (only needed if Claude Code was fully signed out). If
+    /// Claude Code isn't installed at all (a new Mac), it installs it first, then signs in.
     static func openSignIn() {
-        guard let bin = claudePath else { return }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("UsageBarApp-sign-in.command")
-        let script = "#!/bin/zsh\ncd ~\necho 'Signing Claude Code back in for UsageBarApp...'\n'\(bin)' auth login\n"
+        let script = LoginRenewal.signInScript(claudePath: claudePath)
         try? script.write(to: url, atomically: true, encoding: .utf8)
         try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
         NSWorkspace.shared.open(url)
