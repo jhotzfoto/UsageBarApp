@@ -175,7 +175,7 @@ final class ChatTracker {
             if includeChrome {
                 status = self.readChrome(&st, now: now)
             } else {
-                status = "Chat tracking for claude.ai is off (Settings)"
+                status = ChatTracking.trackingOff
             }
             ChatTracking.updateCode(&st, root: self.codeRoot, now: now)
             ChatTracking.prune(&st, now: now)
@@ -203,14 +203,17 @@ final class ChatTracker {
 
     private func readChrome(_ st: inout ChatTracking.Store, now: Date) -> String? {
         let chromeRunning = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == "com.google.Chrome" }
-        guard chromeRunning else { return ChatTracking.pausedNoTab }
+        guard chromeRunning else {
+            let installed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") != nil
+            return installed ? ChatTracking.pausedNoTab : ChatTracking.pausedNoChrome
+        }
         do {
             let out = try Shell.run("/usr/bin/osascript", ChatTracking.osascriptArguments(ChatTracking.pageArguments(st, now: now)), timeout: 25)
             return ChatTracking.apply(pageOutput: out, to: &st, now: now)
         } catch let e as Shell.ShellError {
             if e.stderr.contains("JavaScript") && e.stderr.contains("Apple Events") { return ChatTracking.pausedJSOff }
             if e.stderr.contains("-1743") || e.stderr.lowercased().contains("not allowed") {
-                return "Chat tracking paused: allow UsageBarApp to control Chrome (System Settings > Privacy & Security > Automation)"
+                return ChatTracking.pausedAutomation
             }
             if case .timedOut = e {
                 return "Chat tracking paused: Chrome didn't answer in time. If macOS asked to let UsageBarApp control Chrome, click OK."

@@ -51,6 +51,8 @@ History starts 2026-11-01 (imported from UsageBar).
 - The first time, macOS asks to let UsageBarApp control Chrome. Click **OK**, or turn it on later in
   System Settings > Privacy & Security > Automation.
 - Chrome needs View > Developer > Allow JavaScript from Apple Events (already on).
+- If chat tracking pauses, the menu shows an orange note. Click it: it opens claude.ai, or shows the
+  steps to fix the block in a small window, then checks again until it works.
 - You can turn it off in Settings > General.
 
 **Claude Code status line:**

@@ -172,6 +172,9 @@ public enum ChatTracking {
 
     public static let pausedNoTab = "Chat tracking paused: open claude.ai in Chrome"
     public static let pausedJSOff = "Chat tracking paused: turn on Chrome > View > Developer > Allow JavaScript from Apple Events"
+    public static let pausedAutomation = "Chat tracking paused: allow UsageBarApp to control Chrome (System Settings > Privacy & Security > Automation)"
+    public static let pausedNoChrome = "Chat tracking paused: Top chats needs Google Chrome"
+    public static let trackingOff = "Chat tracking for claude.ai is off (Settings)"
 
     static func cutoffText(_ d: Date) -> String { CSV.iso(d).replacingOccurrences(of: "+00:00", with: "") }
 
