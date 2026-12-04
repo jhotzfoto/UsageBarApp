@@ -756,4 +756,31 @@ final class UsageCoreTests: XCTestCase {
         XCTAssertLessThan(install!.lowerBound, signIn!.lowerBound)
         XCTAssertTrue(missing.contains("exit 1"))   // a failed install stops before signing in
     }
+
+    func testChatTrackingNoteMapsToItsFix() {
+        // Each paused message gets the right fix; only the ones you act on outside the app get steps.
+        XCTAssertEqual(ChatTrackingFix.kind(for: ChatTracking.pausedNoTab), .openClaude)
+        XCTAssertEqual(ChatTrackingFix.kind(for: ChatTracking.pausedJSOff), .chromeSetting)
+        XCTAssertEqual(ChatTrackingFix.kind(for: ChatTracking.pausedAutomation), .automation)
+        XCTAssertEqual(ChatTrackingFix.kind(for: ChatTracking.pausedNoChrome), .getChrome)
+        XCTAssertEqual(ChatTrackingFix.kind(for: "Chat tracking paused: claude.ai didn't answer in time"), .retry)
+        XCTAssertEqual(ChatTrackingFix.kind(for: "Chat tracking paused: claude.ai HTTP 500 usage"), .retry)
+        // Nothing to fix: no note, or tracking turned off on purpose in Settings.
+        XCTAssertNil(ChatTrackingFix.kind(for: nil))
+        XCTAssertNil(ChatTrackingFix.kind(for: ""))
+        XCTAssertNil(ChatTrackingFix.kind(for: ChatTracking.trackingOff))
+        XCTAssertNil(ChatTrackingFix.openClaude.popup)
+        XCTAssertNil(ChatTrackingFix.retry.popup)
+        for f in [ChatTrackingFix.chromeSetting, .automation, .getChrome] {
+            let p = f.popup
+            XCTAssertNotNil(p)
+            XCTAssertEqual(p?.steps.count, 3)
+            XCTAssertTrue(p?.steps.first?.contains(p?.action ?? "?") ?? false)   // step 1 names the button
+        }
+        XCTAssertTrue(ChatTrackingFix.chromeSetting.popup!.steps.joined().contains("Allow JavaScript from Apple Events"))
+        // The page's own "no tab" answer is the same message the click knows how to fix.
+        var st = ChatTracking.Store()
+        XCTAssertEqual(ChatTrackingFix.kind(for: ChatTracking.apply(pageOutput: "NO_TAB", to: &st, now: Date())), .openClaude)
+        XCTAssertEqual(ChatTrackingFix.kind(for: ChatTracking.apply(pageOutput: "TIMEOUT", to: &st, now: Date())), .retry)
+    }
 }

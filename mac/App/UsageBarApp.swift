@@ -16,6 +16,12 @@ struct UsageBarAppMain: App {
             RenderHistory.run(path: args[i + 1], style: args.contains("--bars") ? .bars : (args.contains("--line") ? .line : nil))
             return
         }
+        if let i = args.firstIndex(of: "--render-chatfix"), i + 1 < args.count {
+            RenderHistory.active = true   // no polling
+            let path = args[i + 1]
+            Task { @MainActor in RenderChatFix.run(path: path) }
+            return
+        }
         MenuBarPosition.restore()   // before the menu bar item is created
     }
 
@@ -34,6 +40,15 @@ struct UsageBarAppMain: App {
                 .environmentObject(model)
         }
         .defaultSize(width: 820, height: 760)
+
+        // Steps for fixing paused chat tracking; floats so it stays visible over Chrome and Settings.
+        Window("Fix chat tracking", id: "chatfix") {
+            ChatFixView()
+                .environmentObject(model)
+        }
+        .windowResizability(.contentSize)
+        .windowLevel(.floating)
+        .restorationBehavior(.disabled)
 
         Window("About UsageBarApp", id: "about") {
             AboutView()

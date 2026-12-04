@@ -2,6 +2,24 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.15.3 — 2026-12-04 (fix paused chat tracking in one click)
+**Improved**
+- **The orange "Chat tracking paused" note is now a button.** It wraps instead of being cut off, shows a
+  pointing hand, and clicking it starts the fix:
+  - **claude.ai isn't open:** opens claude.ai in Chrome (starting Chrome if needed).
+  - **Chrome's "Allow JavaScript from Apple Events" is off:** a small window with three numbered steps
+    and an **Open Chrome** button. UsageBarApp can't flip Chrome's setting itself (it's Chrome's own
+    security setting), so the window stays on top while you do it.
+  - **macOS blocked UsageBarApp from controlling Chrome:** steps plus **Open Settings**, which goes
+    straight to Privacy & Security > Automation.
+  - **Chrome isn't installed:** explains that Top chats needs Chrome, with a **Get Chrome** button.
+  - **claude.ai didn't answer:** tries again right away.
+- After a click, it checks every 10 seconds for 2 minutes. The window shows a tick and the note goes
+  away once chats are being read again. Every window also has **Turn Off Chat Tracking**.
+- While paused with nothing tracked, the empty "0.00% tracked", "No tracked activity yet" and
+  "Unattributed" lines are hidden. "Chat tracking is off (Settings)" now shows in grey, since that's
+  your choice, not a problem.
+
 ## 0.15.2 — 2026-12-04 (Sign in works on a brand new Mac)
 **Fixed**
 - **Sign in did nothing on a Mac without Claude Code.** UsageBarApp reads your usage through Claude

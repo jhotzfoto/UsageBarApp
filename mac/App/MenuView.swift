@@ -24,6 +24,18 @@ struct MenuView: View {
         }
     }
 
+    /// Clicking the orange chat-tracking note: open claude.ai, try again, or show the steps window.
+    private func fixChatTracking(_ fix: ChatTrackingFix) {
+        if fix.popup != nil {
+            model.chatFixShown = fix
+            NSApp.activate(ignoringOtherApps: true)
+            openWindow(id: "chatfix")
+        } else {
+            ChromeOpener.perform(fix)
+        }
+        model.recheckChats()
+    }
+
     private var historyPanel: some View {
         let height = min(860, (NSScreen.main?.visibleFrame.height ?? 900) - 60)
         return VStack(spacing: 0) {
@@ -78,7 +90,7 @@ struct MenuView: View {
                 let week = model.currentWeek(limit: model.topChats)
                 if model.chatSummary != nil || week != nil { Divider() }
                 if let c = model.chatSummary {
-                    Foldable(title: "Top chats this session (est.)", open: $sessionChatsOpen) { TopChats(summary: c, heavy: model.heavyIDs) }
+                    Foldable(title: "Top chats this session (est.)", open: $sessionChatsOpen) { TopChats(summary: c, heavy: model.heavyIDs, checking: model.recheckingChats, onFix: fixChatTracking) }
                 }
                 if let w = week {
                     Foldable(title: "Top chats this week (est.)", open: $weekChatsOpen) {
@@ -229,15 +241,22 @@ struct Foldable<Content: View>: View {
 struct TopChats: View {
     let summary: UsageModel.ChatSummary
     var heavy: Set<String> = []
+    var checking = false
+    var onFix: (ChatTrackingFix) -> Void = { _ in }
+
+    /// Paused with nothing tracked: only the note shows (the empty lines would just be noise).
+    private var pausedEmpty: Bool { summary.status != nil && summary.top.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            if let st = summary.status { Text(st).font(.caption).foregroundStyle(UsageStyle.amber) }
-            Text(String(format: "Chats: %.2f%% tracked vs %d%% logged · token estimate: ", summary.tracked, Int(summary.logged))
-                 + (summary.tokenEstimate.map { "\(Int($0.rounded()))%" } ?? "n/a"))
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(summary.drift ? UsageStyle.amber : .secondary)
-            if summary.top.isEmpty { Text("No tracked activity yet").font(.caption).foregroundStyle(.secondary) }
+            if let st = summary.status { ChatStatusNote(text: st, checking: checking, onFix: onFix) }
+            if !pausedEmpty {
+                Text(String(format: "Chats: %.2f%% tracked vs %d%% logged · token estimate: ", summary.tracked, Int(summary.logged))
+                     + (summary.tokenEstimate.map { "\(Int($0.rounded()))%" } ?? "n/a"))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(summary.drift ? UsageStyle.amber : .secondary)
+            }
+            if summary.top.isEmpty && !pausedEmpty { Text("No tracked activity yet").font(.caption).foregroundStyle(.secondary) }
             ForEach(summary.top) { t in
                 ChatLine(percent: t.percent, title: t.title, source: t.source, id: t.id, projects: summary.projects, heavy: heavy.contains(t.id))
             }
@@ -249,7 +268,7 @@ struct TopChats: View {
                 Text(String(format: "%d others: %.1f%%", summary.othersCount, summary.othersPercent))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
-            if summary.unattributed > 0 {
+            if summary.unattributed > 0 && !pausedEmpty {
                 Text(String(format: "Unattributed: %.1f%%", summary.unattributed)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
         }

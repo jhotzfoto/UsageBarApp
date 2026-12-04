@@ -249,14 +249,49 @@ final class UsageModel: ObservableObject {
     }
 
     /// At most every 5 min, whatever the check interval: each pass reads the claude.ai tab.
-    private func trackChats() {
-        guard Date().timeIntervalSince(lastChatPass) >= 290 else { return }
+    /// `force` skips the wait (after you click the orange chat-tracking note).
+    private func trackChats(force: Bool = false) {
+        guard force || Date().timeIntervalSince(lastChatPass) >= 290 else { return }
         lastChatPass = Date()
         let since = Date().addingTimeInterval(-ChatTracking.keepDays * 86400 - History.sessionLength)
         tracker.pass(readings: readings.filter { $0.ts >= since }, includeChrome: chromeTracking) { [weak self] r in
             self?.chats = r
             self?.checkHeavyChats()
         }
+    }
+
+    // MARK: fixing a paused chat tracker (the orange note in the menu)
+
+    /// The pop-up the steps window shows (see `ChatFixView`).
+    @Published var chatFixShown: ChatTrackingFix?
+    /// A recheck run is going (every 10 s for 2 min, until the note clears).
+    @Published private(set) var recheckingChats = false
+    private var recheckTask: Task<Void, Never>?
+
+    /// What clicking the current note would fix, or nil when chat tracking is fine (or off on purpose).
+    var chatFix: ChatTrackingFix? { ChatTrackingFix.kind(for: chats?.status) }
+
+    /// Reads the claude.ai tab now, then every 10 s for 2 min, stopping as soon as the note clears.
+    func recheckChats() {
+        recheckTask?.cancel()
+        recheckingChats = true
+        recheckTask = Task { [weak self] in
+            let end = Date().addingTimeInterval(ChatTrackingFix.recheckFor)
+            while let self, !Task.isCancelled, Date() < end {
+                self.trackChats(force: true)   // skipped while a pass is still running
+                try? await Task.sleep(for: .seconds(ChatTrackingFix.recheckEvery))
+                if self.chatFix == nil { break }
+            }
+            if !Task.isCancelled { self?.recheckingChats = false }
+        }
+    }
+
+    /// "Turn Off Chat Tracking" in the steps window: same as the Settings switch.
+    func turnOffChatTracking() {
+        recheckTask?.cancel()
+        recheckingChats = false
+        chromeTracking = false
+        trackChats(force: true)
     }
 
     /// Chats active in the last day whose replies now cost 150k+ tokens and 3× their first ones.
