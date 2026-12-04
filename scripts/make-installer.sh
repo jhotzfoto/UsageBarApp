@@ -41,6 +41,8 @@ You only do this once. After that it opens normally.
 YOU NEED
 - macOS 15 or newer.
 - Claude Code installed and signed in (UsageBarApp reads your usage from its login).
+  Not installed yet? Open the menu and click "Install Claude Code and sign in": a Terminal
+  window installs it and opens your browser to sign in. Only once.
 - Optional, for "Top chats": Google Chrome with claude.ai open, and in Chrome
   View > Developer > Allow JavaScript from Apple Events turned on.
 

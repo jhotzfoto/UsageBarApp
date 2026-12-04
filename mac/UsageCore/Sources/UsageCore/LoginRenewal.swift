@@ -80,4 +80,25 @@ public enum LoginRenewal {
         ["/opt/homebrew/bin/claude", "/usr/local/bin/claude",
          home + "/.local/bin/claude", home + "/.claude/local/claude", home + "/.npm-global/bin/claude"]
     }
+
+    /// Claude Code's official installer (puts the tool at ~/.local/bin/claude).
+    public static let installCommand = "curl -fsSL https://claude.ai/install.sh | bash"
+
+    /// The Terminal script behind the menu's Sign in button. With Claude Code found, it just signs in.
+    /// Without it (a new Mac, a friend's Mac), it installs Claude Code first, then signs in.
+    public static func signInScript(claudePath: String?) -> String {
+        var s = "#!/bin/zsh\ncd ~\n"
+        if let bin = claudePath {
+            s += "echo 'Signing Claude Code back in for UsageBarApp...'\n'\(bin)' auth login\n"
+        } else {
+            s += "set -o pipefail\n"   // a failed download counts as a failed install
+            s += "echo 'UsageBarApp reads your usage through Claude Code, which is not on this Mac yet.'\n"
+            s += "echo 'Installing Claude Code (official installer from claude.ai)...'\n"
+            s += "\(installCommand) || { echo 'The install did not finish. Try again, or see https://code.claude.com/docs'; exit 1; }\n"
+            s += "echo ''\necho 'Now signing in. Your browser will open.'\n"
+            s += "\"$HOME/.local/bin/claude\" auth login\n"
+            s += "echo ''\necho 'Done. UsageBarApp will show your usage within a minute. You can close this window.'\n"
+        }
+        return s
+    }
 }

@@ -223,7 +223,9 @@ final class UsageModel: ObservableObject {
         guard !signInNotified else { return }
         signInNotified = true
         alerts.notify("UsageBarApp needs a one-time sign-in",
-                      "Claude Code was signed out, so usage can't update. Open the menu and click Sign in.",
+                      UsageClient.claudePath == nil
+                        ? "Claude Code isn't installed on this Mac yet. Open the menu and click Install Claude Code and sign in."
+                        : "Claude Code was signed out, so usage can't update. Open the menu and click Sign in.",
                       force: true)
     }
 

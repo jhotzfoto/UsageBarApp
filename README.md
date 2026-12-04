@@ -9,7 +9,9 @@ Native Mac menu bar app + Mac widgets + iPhone (Scriptable) widgets for live Cla
 3. macOS blocks it the first time (it's a free personal app, not notarized by Apple). Click **Done**,
    then System Settings > Privacy & Security > **Open Anyway**, and enter your password. Only once.
 
-Needs macOS 15 or newer and Claude Code installed and signed in. It sits in the menu bar, not the Dock.
+Needs macOS 15 or newer and Claude Code installed and signed in. If Claude Code isn't on the Mac yet,
+the menu shows **Install Claude Code and sign in**, which installs it and signs in (once). It sits in
+the menu bar, not the Dock.
 Updates: when the menu shows "Update available", Update opens the download page; drag the new copy
 into Applications and choose Replace.
 

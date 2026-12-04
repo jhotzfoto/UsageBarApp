@@ -741,4 +741,19 @@ final class UsageCoreTests: XCTestCase {
         XCTAssertEqual(SingleCopy.display(sys, home: home), "/Applications/UsageBarApp.app")
         XCTAssertEqual(SingleCopy.expectedFolder(home: home, projectMac: true), "/Users/x/Applications")
     }
+
+    func testSignInScriptInstallsClaudeCodeWhenMissing() {
+        // Claude Code found: just sign in with it, no install.
+        let found = LoginRenewal.signInScript(claudePath: "/Users/x/.local/bin/claude")
+        XCTAssertTrue(found.contains("'/Users/x/.local/bin/claude' auth login"))
+        XCTAssertFalse(found.contains("install.sh"))
+        // New Mac without Claude Code: official installer first, then sign in with the installed tool.
+        let missing = LoginRenewal.signInScript(claudePath: nil)
+        XCTAssertTrue(missing.hasPrefix("#!/bin/zsh\n"))
+        let install = missing.range(of: "curl -fsSL https://claude.ai/install.sh | bash")
+        let signIn = missing.range(of: "\"$HOME/.local/bin/claude\" auth login")
+        XCTAssertNotNil(install); XCTAssertNotNil(signIn)
+        XCTAssertLessThan(install!.lowerBound, signIn!.lowerBound)
+        XCTAssertTrue(missing.contains("exit 1"))   // a failed install stops before signing in
+    }
 }
