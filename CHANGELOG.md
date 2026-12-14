@@ -2,6 +2,13 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.17.0 — 2026-12-14 (weekly hides until it matters)
+**New**
+- **Weekly can stay hidden until it matters.** Settings > Menu bar > "Only when on pace to run out"
+  shows weekly usage only while your recent pace would use it all before the weekly reset (or it's
+  already used up). Once shown, it hides again only when the projected use at reset drops below 95%,
+  so it doesn't flicker. Off by default.
+
 ## 0.16.0 — 2026-12-14 (menu bar display options)
 **New**
 - **Settings > General > Menu bar** lets you choose what the menu bar item shows:

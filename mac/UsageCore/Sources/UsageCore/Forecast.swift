@@ -45,6 +45,15 @@ public enum Forecast {
         return Pace(percentPerHour: rate * 3600, projectedAtReset: projected, hitsLimitAt: hits, basis: basis)
     }
 
+    /// True when the limit is used up, or the current pace would use it up before it resets.
+    /// `wasShown` adds a buffer against flicker: once true, it stays true until the projection at
+    /// reset drops below 95%.
+    public static func runsOut(_ limit: UsageLimit, pace p: Pace?, wasShown: Bool = false, now: Date = Date()) -> Bool {
+        if let r = limit.resetsAt, r <= now { return false }   // already reset
+        if limit.percent >= 100 || p?.hitsLimitAt != nil { return true }
+        return wasShown && (p?.projectedAtReset ?? 0) >= 95
+    }
+
     /// One-line pace text: "At this pace: 100% at 9:40 PM" / "At this pace: ~62% at reset (38% unused)".
     public static func paceText(_ p: Pace, limit: UsageLimit, now: Date = Date()) -> String {
         if let h = p.hitsLimitAt, limit.percent < 100 {

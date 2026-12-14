@@ -83,20 +83,23 @@ struct MenuBarLabel: View {
             if model.mbCountdown, let r = s.resetsAt, r > now, s.percent > 0 { t += " " + UsageStyle.shortCountdown(r.timeIntervalSince(now)) }
             parts.append(("S", t, p))
         }
-        if model.mbWeekly, let w = model.snapshot?.weekly {
+        if model.mbWeekly, let w = model.snapshot?.weekly,
+           model.showsWeekly(w, now: now) {
             let p = w.effectivePercent(at: now)
             parts.append(("W", "W \(Int(p))%", p))
         }
         if model.mbExtra, let ex = model.snapshot?.extra, ex.used > 0 || ex.reached { parts.append(("E", "E \(Int(ex.percent))%", ex.percent)) }
         let highest = parts.map(\.pct).max() ?? 0
-        let dimmed = model.staleReason != nil || parts.isEmpty
+        // Nothing to show because of the user's own choices is not the same as having no reading.
+        let noData = model.snapshot == nil
+        let dimmed = model.staleReason != nil || noData
         func color(_ pct: Double) -> Color { dimmed ? UsageStyle.dim : UsageStyle.color(for: pct) }
         let mono = !model.mbColored
 
         let content = HStack(spacing: 3) {
-            if model.menuBarIcon || parts.isEmpty && model.mbStyle != "full" { Image(systemName: "gauge.with.dots.needle.67percent") }
+            if model.menuBarIcon || parts.isEmpty && !noData { Image(systemName: "gauge.with.dots.needle.67percent") }
             if parts.isEmpty {
-                Text("Claude ?")
+                if noData { Text("Claude ?") }
             } else if model.mbStyle == "compact" {
                 Text("\(Int(highest))%")
             } else if model.mbStyle == "bars" {

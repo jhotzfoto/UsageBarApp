@@ -87,10 +87,13 @@ struct SettingsView: View {
                 Toggle("Session countdown", isOn: $model.mbCountdown)
                     .disabled(!model.mbSession || model.mbStyle != "full")
                 Toggle("Weekly %", isOn: $model.mbWeekly)
+                Toggle("Only when on pace to run out", isOn: $model.mbWeeklyAuto)
+                    .padding(.leading, 16)
+                    .disabled(!model.mbWeekly)
                 Toggle("Extra usage %", isOn: $model.mbExtra)
                 Toggle("Color by usage", isOn: $model.mbColored)
                 Toggle("Show icon in the menu bar", isOn: $model.menuBarIcon)
-                Text("Compact shows only the highest of the items you leave on. The countdown only appears in Full text.")
+                Text("Compact shows only the highest of the items you leave on. The countdown only appears in Full text. \"Only when on pace to run out\" hides weekly until your recent pace would use it all before the weekly reset.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("General") {

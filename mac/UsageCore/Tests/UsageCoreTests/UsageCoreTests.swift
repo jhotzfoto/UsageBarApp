@@ -124,6 +124,21 @@ final class UsageCoreTests: XCTestCase {
 
     // MARK: pace
 
+    func testWeeklyRunsOutOnlyWhenPaceBeatsReset() {
+        let reset = t0.addingTimeInterval(2 * 86400)          // 5 days into the week
+        func week(_ pct: Double) -> UsageLimit { UsageLimit(key: "weekly_all", label: "W", group: "weekly", percent: pct, resetsAt: reset) }
+        func runs(_ pct: Double) -> Bool { Forecast.runsOut(week(pct), pace: Forecast.pace(for: week(pct), readings: [], now: t0), now: t0) }
+        XCTAssertFalse(runs(50))                              // 10%/day, ends near 70%
+        XCTAssertTrue(runs(80))                               // 16%/day, out before the reset
+        XCTAssertTrue(runs(100))
+        // Buffer: at ~97% projected it stays if already shown, but doesn't appear on its own.
+        func kept(_ pct: Double) -> Bool { Forecast.runsOut(week(pct), pace: Forecast.pace(for: week(pct), readings: [], now: t0), wasShown: true, now: t0) }
+        XCTAssertFalse(runs(69))
+        XCTAssertTrue(kept(69))
+        XCTAssertFalse(kept(60))                              // ends near 84%, hides
+        XCTAssertFalse(Forecast.runsOut(week(100), pace: nil, now: reset.addingTimeInterval(1)))
+    }
+
     func testPaceRecentAndAverage() {
         let reset = t0.addingTimeInterval(2.5 * 3600)        // window started 2.5 h ago
         let lim = UsageLimit(key: "session", label: "S", group: "session", percent: 60, resetsAt: reset)
