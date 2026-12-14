@@ -77,8 +77,23 @@ struct SettingsView: View {
                 Text("The iPhone checks about every 15 minutes and records only times, never the key, so after a key or two you'll know how long claude.ai keeps a sign-in.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("General") {
+            Section("Menu bar") {
+                Picker("Layout", selection: $model.mbStyle) {
+                    Text("Full text").tag("full")
+                    Text("Compact (highest number)").tag("compact")
+                    Text("Mini bars").tag("bars")
+                }
+                Toggle("Session %", isOn: $model.mbSession)
+                Toggle("Session countdown", isOn: $model.mbCountdown)
+                    .disabled(!model.mbSession || model.mbStyle != "full")
+                Toggle("Weekly %", isOn: $model.mbWeekly)
+                Toggle("Extra usage %", isOn: $model.mbExtra)
+                Toggle("Color by usage", isOn: $model.mbColored)
                 Toggle("Show icon in the menu bar", isOn: $model.menuBarIcon)
+                Text("Compact shows only the highest of the items you leave on. The countdown only appears in Full text.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("General") {
                 Toggle("Open at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in
                         loginError = LaunchAtLogin.set(on)
