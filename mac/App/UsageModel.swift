@@ -36,6 +36,15 @@ final class UsageModel: ObservableObject {
     @Published var mbSession: Bool { didSet { UserDefaults.standard.set(mbSession, forKey: "mbSession") } }
     @Published var mbCountdown: Bool { didSet { UserDefaults.standard.set(mbCountdown, forKey: "mbCountdown") } }
     @Published var mbWeekly: Bool { didSet { UserDefaults.standard.set(mbWeekly, forKey: "mbWeekly") } }
+    /// Show weekly only when the current pace would use it up before the reset.
+    @Published var mbWeeklyAuto: Bool { didSet { UserDefaults.standard.set(mbWeeklyAuto, forKey: "mbWeeklyAuto") } }
+    private var weeklyAutoShown = false   // remembered for the flicker buffer
+    /// Whether the menu bar should show weekly usage.
+    func showsWeekly(_ w: UsageLimit, now: Date) -> Bool {
+        guard mbWeeklyAuto else { return true }
+        weeklyAutoShown = Forecast.runsOut(w, pace: pace(for: w), wasShown: weeklyAutoShown, now: now)
+        return weeklyAutoShown
+    }
     @Published var mbExtra: Bool { didSet { UserDefaults.standard.set(mbExtra, forKey: "mbExtra") } }
     /// "full", "compact" (just the highest number) or "bars".
     @Published var mbStyle: String { didSet { UserDefaults.standard.set(mbStyle, forKey: "mbStyle") } }
@@ -77,6 +86,7 @@ final class UsageModel: ObservableObject {
         mbSession = d.object(forKey: "mbSession") as? Bool ?? true
         mbCountdown = d.object(forKey: "mbCountdown") as? Bool ?? true
         mbWeekly = d.object(forKey: "mbWeekly") as? Bool ?? true
+        mbWeeklyAuto = d.bool(forKey: "mbWeeklyAuto")
         mbExtra = d.object(forKey: "mbExtra") as? Bool ?? true
         let st = d.string(forKey: "mbStyle") ?? "full"
         mbStyle = ["full", "compact", "bars"].contains(st) ? st : "full"
