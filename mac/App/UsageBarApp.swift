@@ -75,28 +75,56 @@ struct MenuBarLabel: View {
 
     private func render() -> NSImage {
         let now = model.now
-        var parts: [(String, Double)] = []
-        if let s = model.snapshot?.session {
-            var t = "S \(Int(s.effectivePercent(at: now)))%"
-            if let r = s.resetsAt, r > now, s.percent > 0 { t += " " + UsageStyle.shortCountdown(r.timeIntervalSince(now)) }
-            parts.append((t, s.effectivePercent(at: now)))
+        // (label, text, percent) for each part the user left switched on.
+        var parts: [(label: String, text: String, pct: Double)] = []
+        if model.mbSession, let s = model.snapshot?.session {
+            let p = s.effectivePercent(at: now)
+            var t = "S \(Int(p))%"
+            if model.mbCountdown, let r = s.resetsAt, r > now, s.percent > 0 { t += " " + UsageStyle.shortCountdown(r.timeIntervalSince(now)) }
+            parts.append(("S", t, p))
         }
-        if let w = model.snapshot?.weekly { parts.append(("W \(Int(w.effectivePercent(at: now)))%", w.effectivePercent(at: now))) }
-        if let ex = model.snapshot?.extra, ex.used > 0 || ex.reached { parts.append(("E \(Int(ex.percent))%", ex.percent)) }
-        let text = parts.isEmpty ? "Claude ?" : parts.map(\.0).joined(separator: " · ")
-        let color: Color = (model.staleReason != nil || parts.isEmpty) ? UsageStyle.dim
-            : UsageStyle.color(for: parts.map(\.1).max() ?? 0)
-        // Optional icon in front of the text.
-        let renderer = ImageRenderer(content:
-            HStack(spacing: 3) {
-                if model.menuBarIcon { Image(systemName: "gauge.with.dots.needle.67percent") }
-                Text(text)
+        if model.mbWeekly, let w = model.snapshot?.weekly {
+            let p = w.effectivePercent(at: now)
+            parts.append(("W", "W \(Int(p))%", p))
+        }
+        if model.mbExtra, let ex = model.snapshot?.extra, ex.used > 0 || ex.reached { parts.append(("E", "E \(Int(ex.percent))%", ex.percent)) }
+        let highest = parts.map(\.pct).max() ?? 0
+        let dimmed = model.staleReason != nil || parts.isEmpty
+        func color(_ pct: Double) -> Color { dimmed ? UsageStyle.dim : UsageStyle.color(for: pct) }
+        let mono = !model.mbColored
+
+        let content = HStack(spacing: 3) {
+            if model.menuBarIcon || parts.isEmpty && model.mbStyle != "full" { Image(systemName: "gauge.with.dots.needle.67percent") }
+            if parts.isEmpty {
+                Text("Claude ?")
+            } else if model.mbStyle == "compact" {
+                Text("\(Int(highest))%")
+            } else if model.mbStyle == "bars" {
+                HStack(spacing: 6) {
+                    ForEach(parts.indices, id: \.self) { i in
+                        HStack(spacing: 2) {
+                            Text(parts[i].label)
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(.secondary.opacity(0.35)).frame(width: 22, height: 5)
+                                Capsule().fill(mono ? Color.primary : color(parts[i].pct))
+                                    .frame(width: 22 * min(max(parts[i].pct, 0), 100) / 100, height: 5)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text(parts.map(\.text).joined(separator: " · "))
             }
-            .font(.system(size: 13, weight: .medium).monospacedDigit()).foregroundStyle(color)
-            .padding(.horizontal, 1))
+        }
+        .font(.system(size: 13, weight: .medium).monospacedDigit())
+        .foregroundStyle(mono ? Color.black : color(highest))
+        .padding(.horizontal, 1)
+
+        let renderer = ImageRenderer(content: content)
         renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
         let img = renderer.nsImage ?? NSImage()
-        img.isTemplate = false
+        // Monochrome: a template image, so macOS draws it white or black to match the menu bar.
+        img.isTemplate = mono
         return img
     }
 }

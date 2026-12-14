@@ -32,6 +32,14 @@ final class UsageModel: ObservableObject {
 
     @Published var refreshMinutes: Int { didSet { UserDefaults.standard.set(refreshMinutes, forKey: "refreshMinutes") } }
     @Published var menuBarIcon: Bool { didSet { UserDefaults.standard.set(menuBarIcon, forKey: "menuBarIcon") } }
+    // Menu bar display options (parts, layout, color).
+    @Published var mbSession: Bool { didSet { UserDefaults.standard.set(mbSession, forKey: "mbSession") } }
+    @Published var mbCountdown: Bool { didSet { UserDefaults.standard.set(mbCountdown, forKey: "mbCountdown") } }
+    @Published var mbWeekly: Bool { didSet { UserDefaults.standard.set(mbWeekly, forKey: "mbWeekly") } }
+    @Published var mbExtra: Bool { didSet { UserDefaults.standard.set(mbExtra, forKey: "mbExtra") } }
+    /// "full", "compact" (just the highest number) or "bars".
+    @Published var mbStyle: String { didSet { UserDefaults.standard.set(mbStyle, forKey: "mbStyle") } }
+    @Published var mbColored: Bool { didSet { UserDefaults.standard.set(mbColored, forKey: "mbColored") } }
     @Published var chromeTracking: Bool { didSet { UserDefaults.standard.set(chromeTracking, forKey: "chromeTracking") } }
     /// Notify when a chat active in the last hour gets heavy (off by default; History always flags them).
     @Published var heavyChatAlert: Bool { didSet { UserDefaults.standard.set(heavyChatAlert, forKey: "heavyChatAlert") } }
@@ -66,6 +74,13 @@ final class UsageModel: ObservableObject {
         chromeTracking = d.object(forKey: "chromeTracking") as? Bool ?? true
         heavyChatAlert = d.object(forKey: "heavyChatAlert") as? Bool ?? false
         menuBarIcon = d.bool(forKey: "menuBarIcon")
+        mbSession = d.object(forKey: "mbSession") as? Bool ?? true
+        mbCountdown = d.object(forKey: "mbCountdown") as? Bool ?? true
+        mbWeekly = d.object(forKey: "mbWeekly") as? Bool ?? true
+        mbExtra = d.object(forKey: "mbExtra") as? Bool ?? true
+        let st = d.string(forKey: "mbStyle") ?? "full"
+        mbStyle = ["full", "compact", "bars"].contains(st) ? st : "full"
+        mbColored = d.object(forKey: "mbColored") as? Bool ?? true
         phoneKeyAlert = d.object(forKey: "phoneKeyAlert") as? Bool ?? true
         let tc = d.integer(forKey: "topChats")
         topChats = (1...25).contains(tc) ? tc : 5

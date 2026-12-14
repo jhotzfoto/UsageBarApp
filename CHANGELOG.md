@@ -2,6 +2,14 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.16.0 — 2026-12-14 (menu bar display options)
+**New**
+- **Settings > General > Menu bar** lets you choose what the menu bar item shows:
+  - **Layout:** Full text (as before), Compact (just the highest number, like "64%"), or Mini bars.
+  - **Items:** switch session %, session countdown, weekly % and extra usage % on or off.
+  - **Color by usage:** off gives plain text that matches the menu bar (white or black).
+- Defaults match today's look, so nothing changes until you pick something.
+
 ## 0.15.3 — 2026-12-04 (fix paused chat tracking in one click)
 **Improved**
 - **The orange "Chat tracking paused" note is now a button.** It wraps instead of being cut off, shows a
