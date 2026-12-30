@@ -13,6 +13,7 @@ dist/
 .build/
 
 # private: stays on Josh's Mac, never on GitHub (scripts/hooks/pre-push also blocks these)
+private/
 handoffs/
 docs/reports/
 docs/research_notes/

@@ -1,0 +1,5 @@
+// Public defaults. Josh's own signing details are in private/signing.xcconfig, which is never on GitHub.
+// To build your own copy, create that file with DEVELOPMENT_TEAM, CODE_SIGN_IDENTITY and APP_GROUP.
+CODE_SIGN_IDENTITY = -
+APP_GROUP = com.joshhotz.usagebarapp
+#include? "../private/signing.xcconfig"

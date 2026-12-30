@@ -100,7 +100,7 @@ Right-click the desktop > Edit Widgets > search "UsageBarApp":
 - **Claude session** (small): %, bar, live countdown, weekly %.
 - **Claude usage** (medium/large): session, weekly and Fable bars, extra usage, age of the reading.
 
-They read the app's shared snapshot (App Group `YOURTEAMID.com.joshhotz.usagebarapp`) and update after
+They read the app's shared snapshot (an App Group) and update after
 every reading.
 
 ## iPhone (Scriptable)

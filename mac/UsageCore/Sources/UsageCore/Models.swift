@@ -82,7 +82,8 @@ public struct Snapshot: Codable {
 }
 
 public enum SnapshotStore {
-    public static let groupID = "YOURTEAMID.com.joshhotz.usagebarapp"
+    /// Set at build time (see mac/Signing.xcconfig), so signing details stay out of the code.
+    public static let groupID = Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String ?? "com.joshhotz.usagebarapp"
 
     public static var url: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)?

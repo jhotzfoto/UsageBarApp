@@ -4,7 +4,7 @@
 set -uo pipefail
 pkill -x UsageBarApp 2>/dev/null
 rm -rf "$HOME/Applications/UsageBarApp.app"
-rm -rf "$HOME/Library/Group Containers/YOURTEAMID.com.joshhotz.usagebarapp"
+rm -rf "$HOME/Library/Group Containers/"*.com.joshhotz.usagebarapp(N)
 defaults delete com.joshhotz.UsageBarApp 2>/dev/null
 rm -rf "$HOME/Library/Application Support/UsageBarApp"
 rm -rf "$HOME/Library/Developer/Xcode/DerivedData/UsageBarApp" "$HOME/Library/Developer/Xcode/DerivedData/UsageCore-spm"

@@ -76,6 +76,7 @@
 		BE86C7C5A9F35B8AA3861A47 /* UsageBarApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = UsageBarApp.entitlements; sourceTree = "<group>"; };
 		C5ABECA417F5BCA2A48C55B2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D9A5EE8999E03A0CB07905F5 /* UsageBarApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageBarApp.swift; sourceTree = "<group>"; };
+		D9F484C147721251BE37387C /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		F8E574A94276527732D58758 /* CHANGELOG.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = CHANGELOG.md; sourceTree = "<group>"; };
 		F9CFB7BA6769757329F4AC7C /* MenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -109,10 +110,20 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		53AC075A68C4132D9D01BB45 /* mac */ = {
+			isa = PBXGroup;
+			children = (
+				D9F484C147721251BE37387C /* Signing.xcconfig */,
+			);
+			name = mac;
+			path = .;
+			sourceTree = "<group>";
+		};
 		5E671269965E99D65514F829 = {
 			isa = PBXGroup;
 			children = (
 				EEC9B78B5742836D396B4E3C /* App */,
+				53AC075A68C4132D9D01BB45 /* mac */,
 				F275BD5A9BCCAD9BE9EFFA68 /* Packages */,
 				7B7B458EA449E5D04BB06F3D /* UsageBarApp */,
 				BE9820CACBC6EBFFF4886AC6 /* Widget */,
@@ -225,11 +236,9 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					E60703D12730D5C1B0C48054 = {
-						DevelopmentTeam = YOURTEAMID;
 						ProvisioningStyle = Manual;
 					};
 					FE5B1D46558C346912968A22 = {
-						DevelopmentTeam = YOURTEAMID;
 						ProvisioningStyle = Manual;
 					};
 				};
@@ -328,6 +337,7 @@
 		};
 		3E829FDB38A17A0F4A8B9284 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9F484C147721251BE37387C /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -359,12 +369,10 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 33;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = YOURTEAMID;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -408,6 +416,7 @@
 		};
 		B8C9880B1BDE977CAC24CD7F /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9F484C147721251BE37387C /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -439,12 +448,10 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 33;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = YOURTEAMID;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;

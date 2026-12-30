@@ -6,11 +6,12 @@ options:
 packages:
   UsageCore:
     path: UsageCore
+configFiles:   # signing details; the private ones stay off GitHub
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
 settings:
   base:
-    DEVELOPMENT_TEAM: YOURTEAMID
     CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "Apple Development"
     PROVISIONING_PROFILE_SPECIFIER: ""
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.17.0"
@@ -32,13 +33,14 @@ targets:
         CFBundleDisplayName: UsageBarApp
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupID: $(APP_GROUP)
         LSUIElement: true
         LSMinimumSystemVersion: "15.0"
         NSAppleEventsUsageDescription: "UsageBarApp reads your open claude.ai tab in Chrome to estimate which chats used the most of your session. It never opens, focuses or changes anything in Chrome."
     entitlements:
       path: App/UsageBarApp.entitlements
       properties:
-        com.apple.security.application-groups: [YOURTEAMID.com.joshhotz.usagebarapp]
+        com.apple.security.application-groups: ["$(APP_GROUP)"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.joshhotz.UsageBarApp
@@ -58,13 +60,14 @@ targets:
         CFBundleDisplayName: UsageBarApp
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupID: $(APP_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
       path: Widget/UsageWidget.entitlements
       properties:
         com.apple.security.app-sandbox: true
-        com.apple.security.application-groups: [YOURTEAMID.com.joshhotz.usagebarapp]
+        com.apple.security.application-groups: ["$(APP_GROUP)"]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.joshhotz.UsageBarApp.Widget

@@ -7,7 +7,9 @@ All changes to UsageBarApp, newest first, release-note style. Every change gets 
 - Working notes, handoffs, usage reports and research are no longer part of the public project. They stay
   on Josh's Mac. The iPhone widget tests now use made-up data.
 - A check runs before every push to GitHub and stops it if private files or personal details are included.
-- The app is unchanged: same version, same download, nothing to reinstall.
+- Personal contact and signing details moved out of the code. **Contact** in About opens the project's GitHub
+  page instead of an email (from the next version).
+- The published app is unchanged: same version, same download, nothing to reinstall.
 
 ## Every build runs on Intel too — 2026-12-30 (build scripts only, still 0.17.0)
 **Fixed**

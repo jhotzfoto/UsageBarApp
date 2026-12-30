@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UsageCore
 
 /// About window: identity, version, privacy policy, terms, acknowledgements and release notes.
 struct AboutView: View {
@@ -11,7 +12,7 @@ struct AboutView: View {
 
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-    static let contact = "contact@example.com"
+    static let contact = "https://github.com/jhotzfoto/UsageBarApp/issues"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,7 +46,7 @@ struct AboutView: View {
             HStack(spacing: 14) {
                 Button("Privacy policy") { tab = .privacy }
                 Button("Release notes") { tab = .notes }
-                Button("Contact") { NSWorkspace.shared.open(URL(string: "mailto:\(Self.contact)?subject=UsageBarApp%20\(Self.version)")!) }
+                Button("Contact") { NSWorkspace.shared.open(URL(string: Self.contact)!) }
             }
             .padding(.top, 6)
             Spacer()
@@ -116,7 +117,7 @@ enum AboutText {
     • **Open at login:** only if you turn it on.
 
     ## Deleting your data
-    Run scripts/uninstall-mac.sh, or quit the app and delete ~/Library/Application Support/UsageBarApp and ~/Library/Group Containers/YOURTEAMID.com.joshhotz.usagebarapp. Your Claude account and Claude Code are not affected.
+    Run scripts/uninstall-mac.sh, or quit the app and delete ~/Library/Application Support/UsageBarApp and ~/Library/Group Containers/\(SnapshotStore.groupID). Your Claude account and Claude Code are not affected.
 
     ## Children
     UsageBarApp is not directed at children and collects nothing from anyone.

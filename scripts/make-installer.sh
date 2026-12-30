@@ -21,6 +21,14 @@ codesign --verify --deep --strict "$APP" || { echo "The ready-built copy failed 
 ARCHS="$(lipo -archs "$APP/Contents/MacOS/UsageBarApp")"
 [[ "$ARCHS" == *arm64* && "$ARCHS" == *x86_64* ]] || { echo "The ready-built copy isn't universal ($ARCHS). Run scripts/install-mac.sh."; exit 1; }
 
+# This file is shared publicly: refuse if the app holds anything listed in private/blocked-words.txt
+# (Josh's email addresses or Apple IDs, including in its signature).
+WORDS="$ROOT/private/blocked-words.txt"
+[ -s "$WORDS" ] || { echo "private/blocked-words.txt is missing, so this can't be checked. No installer made."; exit 1; }
+if LC_ALL=C grep -rlaE -f "$WORDS" "$APP" >/dev/null || codesign -dvvv "$APP" 2>&1 | grep -qE -f "$WORDS"; then
+  echo "This copy contains Josh's private details (email or Apple ID). No installer made."; exit 1
+fi
+
 ln -s /Applications "$STAGE/Applications"
 cat > "$STAGE/Read me first.txt" <<EOF
 UsageBarApp $SRC
