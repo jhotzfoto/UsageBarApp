@@ -19,7 +19,7 @@ APP="$STAGE/UsageBarApp.app"
 [ -d "$APP" ] || { echo "The ready-built copy looks incomplete (iCloud may still be downloading it)."; exit 1; }
 codesign --verify --deep --strict "$APP" || { echo "The ready-built copy failed its signature check."; exit 1; }
 ARCHS="$(lipo -archs "$APP/Contents/MacOS/UsageBarApp")"
-[[ "$ARCHS" == *arm64* && "$ARCHS" == *x86_64* ]] || { echo "The ready-built copy isn't universal ($ARCHS). Run scripts/install-mac.sh without NATIVE_ONLY."; exit 1; }
+[[ "$ARCHS" == *arm64* && "$ARCHS" == *x86_64* ]] || { echo "The ready-built copy isn't universal ($ARCHS). Run scripts/install-mac.sh."; exit 1; }
 
 ln -s /Applications "$STAGE/Applications"
 cat > "$STAGE/Read me first.txt" <<EOF

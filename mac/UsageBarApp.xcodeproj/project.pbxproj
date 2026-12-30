@@ -171,13 +171,6 @@
 			name = Packages;
 			sourceTree = "<group>";
 		};
-		"TEMP_C6E49776-940A-4F7A-81C2-6A8AD6174666" /* .claude */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = .claude;
-			sourceTree = "<group>";
-		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */

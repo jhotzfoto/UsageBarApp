@@ -22,7 +22,8 @@ targets:
     type: application
     platform: macOS
     sources:
-      - App
+      - path: App
+        excludes: [".claude"]   # Claude Code's own folder; it made the project file change on every build
       - path: ../CHANGELOG.md   # shown in About > Release notes
         buildPhase: resources
     info:
@@ -48,7 +49,9 @@ targets:
   UsageWidget:
     type: app-extension
     platform: macOS
-    sources: [Widget]
+    sources:
+      - path: Widget
+        excludes: [".claude"]
     info:
       path: Widget/Info.plist
       properties:

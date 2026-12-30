@@ -2,6 +2,18 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## Every build runs on Intel too — 2026-12-30 (build scripts only, still 0.17.0)
+**Fixed**
+- **Intel Macs were left behind on 0.17.0.** Since 2026-12-01, the Update button on a Mac with Xcode built
+  for that Mac's chip only and didn't refresh the shared copy in `dist/`. 0.17.0 was only installed that
+  way, so Macs without Xcode (the Intel iMac) stayed on 0.15.3 and were told they were up to date.
+- Every build is now for both Apple silicon and Intel, and always refreshes the shared copy. The one-chip
+  option is gone, and the build stops if any part of the app is missing a chip type.
+- Both ways to update stay: build with Xcode, or install the ready-built copy without it.
+
+**Changed**
+- The Xcode project file no longer changes on every build (it was picking up an empty `.claude` folder).
+
 ## 0.17.0 — 2026-12-14 (weekly hides until it matters)
 **New**
 - **Weekly can stay hidden until it matters.** Settings > Menu bar > "Only when on pace to run out"
