@@ -1,6 +1,6 @@
 // Accuracy check for withPhone() in iphone/ClaudeHistory.js: cuts the Mac's history early, adds a later
 // phone reading, and compares today's total with the Mac's real one. Run from the project root:
-//   node iphone/tests/history-phone-merge.test.mjs iphone/ClaudeHistory.js iphone/tests/fixtures/history-2026-11-25-2350.json iphone/tests/fixtures/phone-reading-2026-11-25-2354.json
+//   node iphone/tests/history-phone-merge.test.mjs iphone/ClaudeHistory.js iphone/tests/fixtures/sample-history.json iphone/tests/fixtures/sample-phone-reading.json
 import fs from 'fs';
 const [,, scriptPath, dataPath, phonePath] = process.argv;
 const src = fs.readFileSync(scriptPath, 'utf8');
@@ -25,7 +25,7 @@ function cutAt(h, cut) {
 }
 const pointAt = m => H.line.filter(p => p.m <= m).pop();
 const lastM = H.line[H.line.length - 1].m;
-const curReset = new Date('2026-11-26T08:30:00Z');   // current session ends 3:30 am ET (from the Mac's snapshot)
+const curReset = new Date('2026-01-16T08:30:00Z');   // current session ends 3:30 am ET (made-up data)
 
 console.log('Mac today: ' + H.today.used + '% used, last point ' + hm(lastM) + ' at ' + H.line[H.line.length - 1].p + '%');
 
@@ -52,7 +52,7 @@ ok('phone from another day -> no change', withPhone(H, {at: new Date(day0 + 8640
 // 5. Session already over at the phone reading -> 0%, nothing added.
 { const m = withPhone(H, {at: at(lastM + 5), percent: 40, resetsAt: at(lastM + 2)});
   ok('phone reading after its session ended -> 0%, nothing added', m.today.used === H.today.used && m.line[m.line.length - 1].p === 0); }
-// 6. Your real phone reading right now.
+// 6. The sample phone reading.
 { const r = JSON.parse(fs.readFileSync(phonePath, 'utf8')), s = r.limits.find(l => l.group === 'session');
   const m = withPhone(H, {at: new Date(r.fetchedAt), percent: s.percent, resetsAt: new Date(s.resetsAt)});
-  console.log(`INFO real phone reading ${r.fetchedAt} ${s.percent}%: today ${H.today.used}% -> ${m.today.used}%` + (m === H ? ' (not newer than Mac, unchanged)' : '')); }
+  console.log(`INFO sample phone reading ${r.fetchedAt} ${s.percent}%: today ${H.today.used}% -> ${m.today.used}%` + (m === H ? ' (not newer than Mac, unchanged)' : '')); }

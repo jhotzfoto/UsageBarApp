@@ -2,6 +2,13 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## Private files stay private — 2026-12-30 (repo only, still 0.17.0)
+**Changed**
+- Working notes, handoffs, usage reports and research are no longer part of the public project. They stay
+  on Josh's Mac. The iPhone widget tests now use made-up data.
+- A check runs before every push to GitHub and stops it if private files or personal details are included.
+- The app is unchanged: same version, same download, nothing to reinstall.
+
 ## Every build runs on Intel too — 2026-12-30 (build scripts only, still 0.17.0)
 **Fixed**
 - **Intel Macs were left behind on 0.17.0.** Since 2026-12-01, the Update button on a Mac with Xcode built

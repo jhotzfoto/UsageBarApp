@@ -11,3 +11,12 @@ sync/
 # ready-built app for Macs without Xcode (made by install-mac.sh)
 dist/
 .build/
+
+# private: stays on Josh's Mac, never on GitHub (scripts/hooks/pre-push also blocks these)
+handoffs/
+docs/reports/
+docs/research_notes/
+docs/market-research*
+# test data: only made-up "sample-" files are public
+iphone/tests/fixtures/*
+!iphone/tests/fixtures/sample-*.json

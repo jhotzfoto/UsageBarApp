@@ -1,0 +1,24 @@
+#!/bin/zsh
+# Stops a push that would put private files or personal details on the public GitHub repo.
+# Turn on in a fresh clone: git config core.hooksPath scripts/hooks
+zero=0000000000000000000000000000000000000000
+bad=0
+paths='^(handoffs/|docs/reports/|docs/research_notes/|docs/market-research|sync/|dist/|\.env)|^iphone/tests/fixtures/|(^|/)(handoff_.*\.md|usage_log\.csv|usage_daily\.csv|model_daily\.csv|chats\.json|chat_weeks\.json|phone-reading.*\.json|snapshot\.json)$'
+allowed='^iphone/tests/fixtures/sample-[^/]*\.json$'
+words='[A-Za-z0-9._%+-]+@(gmail|icloud|me)\.com|/Users/hotz|claude\.ai/code/session_|claude://claude\.ai/|local_[0-9a-f]{8}-|sk-ant-(sid|api|oat|ort)[0-9]+-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY'
+while read -r lref lsha rref rsha; do
+  [[ $lsha == $zero ]] && continue
+  if [[ $rsha != $zero ]] && git cat-file -e "$rsha^{commit}" 2>/dev/null; then
+    commits=(${(f)"$(git rev-list "$rsha..$lsha")"})
+  else
+    commits=(${(f)"$(git rev-list "$lsha" --not --remotes)"})
+  fi
+  for c in $commits; do
+    f=$(git -c core.quotePath=false show --no-renames --format= --name-only --diff-filter=AM -m "$c" | grep -E "$paths" | grep -Ev "$allowed")
+    [[ -n $f ]] && { echo "BLOCKED: private file in ${c[1,7]}:"; echo "$f"; bad=1; }
+    t=$( { git log -1 --format=%B "$c"; git show --no-renames --format= --text -m "$c" -- . ':!scripts/hooks' | grep '^+' ; } | grep -E "$words")
+    [[ -n $t ]] && { echo "BLOCKED: personal detail in ${c[1,7]}"; bad=1; }
+  done
+done
+(( bad )) && { echo "Push stopped. Nothing was sent to GitHub."; exit 1; }
+exit 0

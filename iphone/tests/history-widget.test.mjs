@@ -1,7 +1,7 @@
 // Fake-Scriptable checks for iphone/ClaudeHistory.js (loading, saved copy, iCloud time limit, labels, phone merge).
 // Run from the project root:
-//   node iphone/tests/history-widget.test.mjs iphone/ClaudeHistory.js iphone/tests/fixtures/history-2026-11-25-2350.json iphone/tests/fixtures/phone-reading-2026-11-25-2354.json
-// Every line should say PASS. The expected numbers (1.6 sessions, 2.0 h idle) come from these fixtures.
+//   node iphone/tests/history-widget.test.mjs iphone/ClaudeHistory.js iphone/tests/fixtures/sample-history.json iphone/tests/fixtures/sample-phone-reading.json
+// Every line should say PASS. The expected numbers (1.6 sessions, 2.5 h idle) come from these made-up fixtures.
 // The script sees a fake clock pinned 2 min after the phone fixture's reading, so results don't depend on
 // when the tests are run (before 2026-11-26 they failed once the fixtures were over 30 min old).
 import fs from 'fs';
@@ -41,11 +41,11 @@ async function run({family, icloud, cache, inWidget = true, now = NOW}) {
   return { texts, cacheWritten: store.cache !== cache, ms: Date.now() - t0, cache: store.cache };
 }
 
-const older = JSON.stringify(Object.assign(JSON.parse(real), {generatedAt: '2026-11-25T20:00:00Z'}));
+const older = JSON.stringify(Object.assign(JSON.parse(real), {generatedAt: '2026-01-15T20:00:00Z'}));
 const ok = (name, cond, extra='') => console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  [' + extra + ']' : ''));
 let r;
 r = await run({family: 'small', icloud: {exists: true, downloaded: false, text: real}, cache: null});
-ok('A fresh iCloud copy, no saved copy -> shows it and saves it', r.texts.includes('sessions used · 2.0 h idle') && r.cacheWritten, r.texts.join(' | '));
+ok('A fresh iCloud copy, no saved copy -> shows it and saves it', r.texts.includes('sessions used · 2.5 h idle') && r.cacheWritten, r.texts.join(' | '));
 r = await run({family: 'small', icloud: {exists: true, downloaded: false, hang: true, text: real}, cache: older});
 ok('B iCloud stuck -> gives up and shows saved copy', r.texts.length > 0 && !r.cacheWritten && r.ms < 200, r.ms + 'ms (=' + r.ms/10 + 's real) ' + r.texts[0]);
 r = await run({family: 'small', icloud: {exists: true, downloaded: false, hang: true, text: real}, cache: null});

@@ -1,0 +1,28 @@
+{
+ "fetchedAt": "2026-01-16T04:54:00Z",
+ "limits": [
+  {
+   "key": "session",
+   "label": "Session",
+   "group": "session",
+   "percent": 31,
+   "resetsAt": "2026-01-16T08:30:00Z"
+  },
+  {
+   "key": "weekly_all",
+   "label": "Weekly",
+   "group": "weekly",
+   "percent": 50,
+   "resetsAt": "2026-01-20T17:00:00Z"
+  },
+  {
+   "key": "weekly_Fable",
+   "label": "Fable",
+   "group": "weekly",
+   "percent": 20,
+   "resetsAt": "2026-01-20T17:00:00Z"
+  }
+ ],
+ "extra": null,
+ "source": "phone"
+}
