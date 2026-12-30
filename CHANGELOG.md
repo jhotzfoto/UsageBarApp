@@ -2,13 +2,20 @@
 
 All changes to UsageBarApp, newest first, release-note style. Every change gets an entry.
 
+## 0.17.1 — 2026-12-30 (anonymous public download)
+**Changed**
+- The download on GitHub no longer contains personal contact or signing details. What the app does is the same,
+  and your settings and history stay.
+- **Contact** in About opens the project's GitHub page.
+- After installing, macOS may ask again to open the app and to let it control Google Chrome. Say yes to both.
+- Mac desktop widgets in the public download now read from the app's own folder. Not checked on a friend's Mac yet.
+
 ## Private files stay private — 2026-12-30 (repo only, still 0.17.0)
 **Changed**
 - Working notes, handoffs, usage reports and research are no longer part of the public project. They stay
   on Josh's Mac. The iPhone widget tests now use made-up data.
 - A check runs before every push to GitHub and stops it if private files or personal details are included.
-- Personal contact and signing details moved out of the code. **Contact** in About opens the project's GitHub
-  page instead of an email (from the next version).
+- Personal contact and signing details moved out of the code. 
 - The published app is unchanged: same version, same download, nothing to reinstall.
 
 ## Every build runs on Intel too — 2026-12-30 (build scripts only, still 0.17.0)

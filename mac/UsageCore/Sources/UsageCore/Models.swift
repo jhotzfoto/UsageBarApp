@@ -86,8 +86,23 @@ public enum SnapshotStore {
     public static let groupID = Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String ?? "com.joshhotz.usagebarapp"
 
     public static var url: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)?
+        guard isTeamGroup(groupID) else { return publicURL }
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)?
             .appendingPathComponent("snapshot.json")
+    }
+
+    /// macOS only trusts a shared App Group that starts with the signer's team id. The public download has none
+    /// (it's signed anonymously), and using a group there would make macOS ask for access to other apps' data.
+    public static func isTeamGroup(_ id: String) -> Bool {
+        id.range(of: "^[A-Z0-9]{10}\\.", options: .regularExpression) != nil
+    }
+
+    /// Public download: the app's own data folder. The widget may read only this folder (mac/PublicWidget.entitlements).
+    /// Uses the real home folder, because inside the widget's sandbox the usual one is the widget's own.
+    static var publicURL: URL? {
+        guard let home = getpwuid(getuid())?.pointee.pw_dir else { return nil }
+        return URL(fileURLWithPath: String(cString: home))
+            .appendingPathComponent("Library/Application Support/UsageBarApp/widget-snapshot.json")
     }
 
     public static let encoder: JSONEncoder = {

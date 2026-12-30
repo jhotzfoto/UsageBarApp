@@ -16,7 +16,8 @@ Updates: when the menu shows "Update available", Update opens the download page;
 into Applications and choose Replace.
 
 **Making a new installer (Josh):** `zsh scripts/install-mac.sh` (universal build), then
-`zsh scripts/make-installer.sh`, which writes `dist/UsageBarApp-<version>.dmg`. Attach it to a GitHub
+`zsh scripts/make-installer.sh`, which builds an anonymous public copy (no personal signing details) and
+writes `dist/UsageBarApp-<version>.dmg`. Attach it to a GitHub
 Release tagged `v<version>`; friends' copies find it there.
 Personal, $0, built alongside UsageBar (`../UsageBar`), which stays as it is. See `PLAN.md`.
 

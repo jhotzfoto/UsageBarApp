@@ -124,6 +124,12 @@ final class UsageCoreTests: XCTestCase {
 
     // MARK: pace
 
+    func testPublicBuildSharesThroughTheAppsOwnFolder() {
+        XCTAssertTrue(SnapshotStore.isTeamGroup("ABCDE12345.com.joshhotz.usagebarapp"))
+        XCTAssertFalse(SnapshotStore.isTeamGroup("com.joshhotz.usagebarapp"))
+        XCTAssertTrue(SnapshotStore.publicURL?.path.hasSuffix("/Library/Application Support/UsageBarApp/widget-snapshot.json") == true)
+    }
+
     func testWeeklyRunsOutOnlyWhenPaceBeatsReset() {
         let reset = t0.addingTimeInterval(2 * 86400)          // 5 days into the week
         func week(_ pct: Double) -> UsageLimit { UsageLimit(key: "weekly_all", label: "W", group: "weekly", percent: pct, resetsAt: reset) }

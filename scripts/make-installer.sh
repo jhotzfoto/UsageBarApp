@@ -1,32 +1,46 @@
 #!/bin/zsh
 # Makes the one-click installer for sharing UsageBarApp with someone else's Mac:
 #   dist/UsageBarApp-<version>.dmg  (the app, an Applications shortcut and an "If macOS blocks it" note).
-# Uses the ready-built universal copy that install-mac.sh saves in dist/, so run install-mac.sh first.
+# Builds its own PUBLIC copy: signed anonymously, with no email, Apple ID or Mac paths inside. It never uses the copy
+# in dist/UsageBarApp.zip, which is signed with Josh's Apple ID and is only for his own Macs. Installs nothing here.
 # Then attach the .dmg to a GitHub Release (see README) or share it from iCloud Drive.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
-ZIP="$DIST/UsageBarApp.zip"
 SRC="$(sed -n 's/.*MARKETING_VERSION: *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' "$ROOT/mac/project.yml" | head -1)"
-BUILT="$(cat "$DIST/version.txt" 2>/dev/null | tr -d '[:space:]')"
-[ -f "$ZIP" ] || { echo "No ready-built app in dist/. Run scripts/install-mac.sh first."; exit 1; }
-[ "$BUILT" = "$SRC" ] || { echo "dist/ has $BUILT but the code is $SRC. Run scripts/install-mac.sh first."; exit 1; }
+DD="$HOME/Library/Developer/Xcode/DerivedData/UsageBarApp-public"
+BUILT="$DD/Build/Products/Release/UsageBarApp.app"
+rm -rf "$BUILT"
+(cd "$ROOT/mac" && xcodegen generate >/dev/null && xcodebuild -project UsageBarApp.xcodeproj -scheme UsageBarApp \
+  -configuration Release -derivedDataPath "$DD" -destination "generic/platform=macOS" ARCHS="arm64 x86_64" \
+  ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= APP_GROUP=com.joshhotz.usagebarapp \
+  DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO build \
+  | grep -E "error:|BUILD (SUCCEEDED|FAILED)") || true
+[ -d "$BUILT" ] || { echo "Build failed. No installer made."; exit 1; }
 
 STAGE="$(mktemp -d)/UsageBarApp"
 mkdir -p "$STAGE"
-ditto -x -k "$ZIP" "$STAGE"
+ditto "$BUILT" "$STAGE/UsageBarApp.app"
 APP="$STAGE/UsageBarApp.app"
-[ -d "$APP" ] || { echo "The ready-built copy looks incomplete (iCloud may still be downloading it)."; exit 1; }
-codesign --verify --deep --strict "$APP" || { echo "The ready-built copy failed its signature check."; exit 1; }
-ARCHS="$(lipo -archs "$APP/Contents/MacOS/UsageBarApp")"
-[[ "$ARCHS" == *arm64* && "$ARCHS" == *x86_64* ]] || { echo "The ready-built copy isn't universal ($ARCHS). Run scripts/install-mac.sh."; exit 1; }
+# Anonymous signature without the shared App Group (see SnapshotStore in UsageCore).
+codesign -f -s - --entitlements "$ROOT/mac/PublicWidget.entitlements" "$APP/Contents/PlugIns/UsageWidget.appex"
+codesign -f -s - "$APP"
+codesign --verify --deep --strict "$APP" || { echo "The public copy failed its signature check."; exit 1; }
+[ "$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")" = "$SRC" ] || { echo "Wrong version built."; exit 1; }
+for BIN in "$APP/Contents/MacOS/UsageBarApp" "$APP"/Contents/PlugIns/*.appex/Contents/MacOS/*; do
+  lipo "$BIN" -verify_arch arm64 x86_64 || { echo "Not built for both Apple silicon and Intel. No installer made."; exit 1; }
+done
 
 # This file is shared publicly: refuse if the app holds anything listed in private/blocked-words.txt
 # (Josh's email addresses or Apple IDs, including in its signature).
 WORDS="$ROOT/private/blocked-words.txt"
+SIG="$(codesign -dvvv "$APP" 2>&1; codesign -dvvv "$APP"/Contents/PlugIns/*.appex 2>&1)"   # read once: piping codesign into grep -q can misreport
 [ -s "$WORDS" ] || { echo "private/blocked-words.txt is missing, so this can't be checked. No installer made."; exit 1; }
-if LC_ALL=C grep -rlaE -f "$WORDS" "$APP" >/dev/null || codesign -dvvv "$APP" 2>&1 | grep -qE -f "$WORDS"; then
+if LC_ALL=C grep -rlaE -f "$WORDS" "$APP" >/dev/null || grep -qE -f "$WORDS" <<<"$SIG"; then
   echo "This copy contains Josh's private details (email or Apple ID). No installer made."; exit 1
+fi
+if LC_ALL=C grep -rlaF "$HOME" "$APP" >/dev/null || [ "$(grep -c "^Signature=adhoc" <<<"$SIG")" -ne 2 ]; then
+  echo "This copy holds Mac paths or isn't signed anonymously. No installer made."; exit 1
 fi
 
 ln -s /Applications "$STAGE/Applications"

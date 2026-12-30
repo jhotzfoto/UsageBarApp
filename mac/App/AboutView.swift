@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UsageCore
 
 /// About window: identity, version, privacy policy, terms, acknowledgements and release notes.
 struct AboutView: View {
@@ -117,7 +116,7 @@ enum AboutText {
     • **Open at login:** only if you turn it on.
 
     ## Deleting your data
-    Run scripts/uninstall-mac.sh, or quit the app and delete ~/Library/Application Support/UsageBarApp and ~/Library/Group Containers/\(SnapshotStore.groupID). Your Claude account and Claude Code are not affected.
+    Run scripts/uninstall-mac.sh, or quit the app and delete ~/Library/Application Support/UsageBarApp (and, if it exists, the folder ending in com.joshhotz.usagebarapp in ~/Library/Group Containers). Your Claude account and Claude Code are not affected.
 
     ## Children
     UsageBarApp is not directed at children and collects nothing from anyone.
